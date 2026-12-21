@@ -22,3 +22,7 @@ __pycache__/
 *.pyc
 !.env.example
 
+
+# Nested Git repositories (separate repos kept as subfolders)
+/docs/
+/design/
