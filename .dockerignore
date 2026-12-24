@@ -1,0 +1,19 @@
+# Context of apps/app/Dockerfile (the server image has its own context, apps/server).
+.*
+.env*
+*.har
+**/node_modules
+**/dist
+**/dist-*
+**/.expo
+docs
+design
+extras
+apps/app/ios
+apps/app/android
+apps/extension/release
+apps/extension/safari
+apps/server/*
+!apps/server/package.json
+apps/web/.next
+apps/web/out
