@@ -2,7 +2,7 @@ import { useCSSVariable, useUniwind } from 'uniwind';
 
 export type Weight = 400 | 500 | 600 | 700 | 800;
 
-const DARK = {
+export const DARK = {
   bg: '#0B0B0D',
   surface: '#17171B',
   surface2: '#232329',

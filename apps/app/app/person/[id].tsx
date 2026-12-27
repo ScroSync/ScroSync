@@ -94,7 +94,7 @@ export default function Person() {
 
       {credits.length > 0 ? (
         <>
-          <Chips>
+          <Chips active={kind}>
             {['All', 'Shows', 'Movies'].map((label, i) => (
               <Chip key={label} label={label} active={kind === i} onPress={() => setKind(i)} />
             ))}

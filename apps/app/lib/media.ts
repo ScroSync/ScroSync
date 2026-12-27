@@ -19,6 +19,29 @@ export function statsOf(data: LibraryData, today: string, timeZone: string, year
   });
 }
 
+/** Half-watched titles, latest first, one per show. Leaves out what the user dropped or hid. */
+export function halfWatched(states: MediaState[]): MediaState[] {
+  const off = new Set(states.filter((x) => x.status === 'dropped' || x.hiddenFromProgress).map((x) => x.canonicalKey));
+  const seen = new Set<string>();
+  return states
+    .filter((x) => x.status === 'in_progress' && x.maxProgressPct != null && x.maxProgressPct < 100)
+    .sort((a, b) => (b.lastWatchedAt ?? '').localeCompare(a.lastWatchedAt ?? ''))
+    .filter((x) => {
+      const title = showKeyOf(x.canonicalKey) ?? x.canonicalKey;
+      if (off.has(x.canonicalKey) || off.has(title) || seen.has(title)) return false;
+      seen.add(title);
+      return true;
+    })
+    .slice(0, 10);
+}
+
+/** Plays per month, January first, from plays per day. */
+export function playsByMonth(heatmap: Record<string, number>): number[] {
+  const months = Array.from({ length: 12 }, () => 0);
+  for (const [day, plays] of Object.entries(heatmap)) months[Number(day.slice(5, 7)) - 1]! += plays;
+  return months;
+}
+
 export function idsOf(key: string, meta?: Metadata): (Ids & { title?: string | null }) | null {
   const p = parseCanonicalKey(key);
   if (!p) return null;

@@ -13,7 +13,7 @@ the marketing site implementation lives in [`apps/web`](apps/web).
 - **Shape:** Cards 24 px radius, controls/chips pill, posters 16 px, 8 px grid.
 - **Logo:** play button cut into three rows (FigCraft Logo page, option E), ink on amber. Every icon file is made from it.
 - **Iconography:** Lucide, 2.0 px stroke (2.4 active).
-- **Motion:** Quiet. Hover states and scroll reveals only; no decorative animation.
+- **Motion:** Quiet. Hover states, scroll reveals and short feedback on something the user just did; no decorative animation.
 
 ### Colour tokens
 
