@@ -7,6 +7,8 @@ import {
   Upload, User, Users, WifiOff, X,
   type LucideIcon,
 } from 'lucide-react-native';
+import { View } from 'react-native';
+import Animated, { LayoutAnimationConfig, ZoomIn } from 'react-native-reanimated';
 import { useTheme } from './theme';
 
 // Explicit map so only these icons are bundled. Names match design/figcraft/assets/icons (Lucide kebab-case).
@@ -34,4 +36,25 @@ export function Icon({ name, size = 22, color, strokeWidth = 2, fill }: {
   const C = ICONS[name];
   const c = color ?? t.text;
   return <C size={size} color={c} strokeWidth={strokeWidth} fill={fill ? c : 'none'} accessibilityElementsHidden importantForAccessibility="no" />;
+}
+
+/** An outline icon that fills and gets a check when `on`. The check grows in only when the state changes on screen. */
+export function StateIcon({ name, on, size = 22, color }: { name: 'bookmark' | 'circle'; on: boolean; size?: number; color?: string }) {
+  const t = useTheme();
+  return (
+    <View>
+      <Icon name={name} size={size} color={on ? t.link : color} fill={on} />
+      <LayoutAnimationConfig skipEntering>
+        {on ? (
+          <Animated.View
+            entering={ZoomIn.duration(180)}
+            className="absolute inset-0 items-center justify-center"
+            style={name === 'bookmark' ? { paddingBottom: size * 0.15 } : undefined}
+          >
+            <Icon name="check" size={size * 0.55} color={t.bg} strokeWidth={3.5} />
+          </Animated.View>
+        ) : null}
+      </LayoutAnimationConfig>
+    </View>
+  );
 }

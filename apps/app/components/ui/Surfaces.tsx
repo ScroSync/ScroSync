@@ -15,9 +15,9 @@ const CARD_TONE: Record<CardTone, string> = {
   danger: 'bg-danger-soft',
 };
 
-export function Card({ children, className, tone = 'surface', padded = true, onPress, accessibilityLabel, style }: {
+export function Card({ children, className, tone = 'surface', padded = true, onPress, accessibilityLabel, selected, style }: {
   children: ReactNode; className?: string; tone?: CardTone; padded?: boolean; onPress?: () => void; accessibilityLabel?: string;
-  style?: StyleProp<ViewStyle>;
+  selected?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const classes = cn(
     'overflow-hidden rounded-card',
@@ -27,7 +27,7 @@ export function Card({ children, className, tone = 'surface', padded = true, onP
   );
   if (!onPress) return <View style={style} className={classes}>{children}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={style} className={`${classes} active:opacity-80`}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ selected }} aria-pressed={selected} style={style} className={`${classes} active:opacity-80`}>
       {children}
     </Pressable>
   );

@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { Children, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, TextInput, View,
+  ActivityIndicator, PanResponder, Pressable, ScrollView, TextInput, View,
   type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { cn } from '@/lib/cn';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './Text';
@@ -58,12 +59,14 @@ export function Button({ label, onPress, kind = 'primary', size, icon, disabled,
   );
 }
 
+// react-native-web leaves accessibilityState out, so on/off buttons also set aria-pressed.
 export function Chip({ label, active, onPress, accessibilityLabel }: { label: string; active?: boolean; onPress: () => void; accessibilityLabel?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: !!active }}
+      aria-pressed={!!active}
       onPress={onPress}
       className={cn('h-8 justify-center rounded-pill px-3.5 active:opacity-80', active ? 'bg-accent' : 'bg-surface-2')}
     >
@@ -72,17 +75,93 @@ export function Chip({ label, active, onPress, accessibilityLabel }: { label: st
   );
 }
 
-/** Horizontally scrolling row of chips, edge to edge. */
-export function Chips({ children }: { children: ReactNode }) {
+/** Horizontally scrolling row of chips, edge to edge. Keeps the chip at index `active` in view. */
+export function Chips({ children, active }: { children: ReactNode; active: number }) {
+  const still = useReducedMotion();
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewport = useRef(0);
+  const spots = useRef<{ x: number; width: number }[]>([]);
+  const center = (animated: boolean) => {
+    const spot = spots.current[active];
+    if (spot && viewport.current) scroller.current?.scrollTo({ x: Math.max(0, spot.x - (viewport.current - spot.width) / 2), animated });
+  };
+  useEffect(() => center(!still), [active]); // eslint-disable-line react/exhaustive-deps -- only a new choice scrolls
   return (
     <ScrollView
+      ref={scroller}
       horizontal
       showsHorizontalScrollIndicator={false}
       className="-mx-5 grow-0"
       contentContainerClassName="gap-2 px-5"
+      onLayout={(e) => {
+        viewport.current = e.nativeEvent.layout.width;
+        center(false);
+      }}
     >
-      {children}
+      {Children.map(children, (chip, i) => (
+        <View
+          onLayout={(e) => {
+            spots.current[i] = e.nativeEvent.layout;
+            if (i === active) center(false);
+          }}
+        >
+          {chip}
+        </View>
+      ))}
     </ScrollView>
+  );
+}
+
+const SCORES = Array.from({ length: 10 }, (_, i) => i + 1);
+
+/** A rating from 1 to 10 in one row: tap or drag. Tapping the current rating clears it. */
+export function Rating({ value, onChange }: { value: number | null | undefined; onChange: (n: number | null) => void }) {
+  const strip = useRef<ComponentRef<typeof View>>(null);
+  const box = useRef({ x: 0, width: 1 });
+  const measure = () => strip.current?.measureInWindow((x, _y, width) => void (box.current = { x, width }));
+  // The dragged number shows until the saved one arrives.
+  const [draft, setDraft] = useState<number | null>(null);
+  const [saved, setSaved] = useState(value);
+  if (value !== saved) {
+    setSaved(value);
+    setDraft(null);
+  }
+  const drop = useRef((_n: number) => undefined as void);
+  useEffect(() => {
+    drop.current = (n) => n !== value && onChange(n);
+  });
+  const [drag] = useState(() => {
+    const at = (x: number) => Math.min(10, Math.max(1, Math.ceil(((x - box.current.x) / box.current.width) * 10)));
+    return PanResponder.create({
+      // Sideways only, so that taps reach the numbers and the page still scrolls.
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderGrant: measure,
+      onPanResponderMove: (_, g) => setDraft(at(g.moveX)),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_, g) => drop.current(at(g.moveX)),
+      onPanResponderTerminate: () => setDraft(null),
+    });
+  });
+  const shown = draft ?? value ?? 0;
+  return (
+    <View className="gap-2">
+      <Txt variant="headline" tone={shown ? 'text' : 'muted'}>{shown ? `${shown}/10` : 'Not rated'}</Txt>
+      <View ref={strip} onLayout={measure} {...drag.panHandlers} className="touch-pan-y select-none flex-row rounded-pill bg-surface-2">
+        {SCORES.map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => onChange(n === value ? null : n)}
+            accessibilityRole="button"
+            accessibilityLabel={`Rate ${n} out of 10`}
+            accessibilityState={{ selected: n === value }}
+            aria-pressed={n === value}
+            className={cn('h-11 flex-1 items-center justify-center rounded-pill active:opacity-80', n === shown && 'bg-accent')}
+          >
+            <Txt weight={n === shown ? 800 : 500} tone={n === shown ? 'onAccent' : n < shown ? 'link' : 'text'} className="text-[14px]">{n}</Txt>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { parseCanonicalKey, showProgress, type EpisodeMeta } from '@scrosync/core';
-import { Button, Card, Chip, Chips, Divider, Field, Icon, type IconName, ListRow, Loading, PosterHero, Progress, Row, Screen, Section, Sheet, Still, Txt, useTheme, useToast } from '@/components/ui';
+import { Button, Card, Chip, Chips, Divider, Field, Icon, type IconName, ListRow, Loading, PosterHero, Progress, Rating, Row, Screen, Section, Sheet, StateIcon, Still, Txt, useTheme, useToast } from '@/components/ui';
 import { EpisodeSheet } from '@/components/title/EpisodeSheet';
 import { OpenInButton } from '@/components/title/OpenInButton';
 import { Facts, PeopleRow, money, useTitleDetails } from '@/components/title/details';
@@ -88,8 +88,9 @@ export default function Item() {
 
   const epSub = (e: EpisodeMeta) => (!aired(e) && e.airDate ? `airs ${e.airDate}` : meta?.runtimeMins ? `${meta.runtimeMins} min` : e.airDate ?? null);
 
-  const tiles: { icon: IconName; label: string; onPress: () => void }[] = [
-    { icon: 'bookmark', label: state?.status === 'plan_to_watch' ? 'On watchlist' : 'Watchlist', onPress: () => void s.library.setStatus(ids, state?.status === 'plan_to_watch' ? null : 'plan_to_watch') },
+  const onWatchlist = state?.status === 'plan_to_watch';
+  const tiles: { icon: IconName; label: string; selected?: boolean; onPress: () => void }[] = [
+    { icon: 'bookmark', label: onWatchlist ? 'On watchlist' : 'Watchlist', selected: onWatchlist, onPress: () => void s.library.setStatus(ids, onWatchlist ? null : 'plan_to_watch') },
     { icon: 'list-video', label: 'Add to list', onPress: () => setListSheet(true) },
     ...(isShow
       ? [{ icon: 'ban' as IconName, label: state?.status === 'dropped' ? 'Resume' : 'Drop', onPress: () => void s.library.setStatus(ids, state?.status === 'dropped' ? null : 'dropped') }]
@@ -135,7 +136,8 @@ export default function Item() {
         </PosterHero>
       }
     >
-      <Stack.Screen options={{ title: '' }} />
+      {/* iOS 26 also goes back on a swipe across the content, which would take the drag on the rating: keep it to the left edge. */}
+      <Stack.Screen options={{ title: '', gestureResponseDistance: { end: 45 } }} />
 
       {!isShow ? (
         <Button icon="check" label={state?.playCount ? 'Watched again' : 'Mark watched'} className="self-stretch" onPress={() => void s.library.markWatched(ids)} />
@@ -158,8 +160,8 @@ export default function Item() {
 
       <Row className="flex-nowrap items-stretch gap-2">
         {tiles.map((a) => (
-          <Card key={a.label} onPress={a.onPress} className="min-w-0 flex-1 items-center gap-1.5 p-2.5">
-            <Icon name={a.icon} size={22} color={t.text} />
+          <Card key={a.icon} onPress={a.onPress} selected={a.selected} className="min-w-0 flex-1 items-center gap-1.5 p-2.5">
+            {a.icon === 'bookmark' ? <StateIcon name="bookmark" on={onWatchlist} color={t.text} /> : <Icon name={a.icon} size={22} color={t.text} />}
             <Txt variant="sub" tone="muted" numberOfLines={2} center className="text-[12px] leading-4">{a.label}</Txt>
           </Card>
         ))}
@@ -186,7 +188,7 @@ export default function Item() {
 
       {activeSeason != null ? (
         <>
-          <Chips>
+          <Chips active={seasons.indexOf(activeSeason)}>
             {seasons.map((sn) => (
               <Chip key={sn} label={sn === 0 ? 'Specials' : `Season ${sn}`} active={sn === activeSeason} onPress={() => setSeasonSel(sn)} />
             ))}
@@ -241,9 +243,10 @@ export default function Item() {
                         accessibilityRole="checkbox"
                         accessibilityLabel={`Episode ${e.episode} watched`}
                         accessibilityState={{ checked: done, disabled: !canWatch }}
+                        aria-checked={done}
                         className="active:opacity-70"
                       >
-                        <Icon name={done ? 'circle-check' : 'circle'} size={22} color={done ? t.link : t.muted} />
+                        <StateIcon name="circle" on={done} color={t.muted} />
                       </Pressable>
                     </View>
                   </View>
@@ -283,17 +286,7 @@ export default function Item() {
 
       <Section title="Your rating" />
       <Card>
-        <Row>
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <Chip
-              key={n}
-              label={String(n)}
-              accessibilityLabel={`Rate ${n} out of 10`}
-              active={state?.userRating === n}
-              onPress={() => void s.library.update(key, { userRating: state?.userRating === n ? null : n })}
-            />
-          ))}
-        </Row>
+        <Rating value={state?.userRating} onChange={(n) => void s.library.update(key, { userRating: n })} />
       </Card>
 
       <Section title="Notes" />

@@ -55,7 +55,7 @@ export default function Library() {
         <LibraryLists />
       ) : (
         <>
-          <Chips>
+          <Chips active={filter}>
             {FILTERS.map((f, i) => (
               <Chip key={f.label} label={f.label} active={i === filter} onPress={() => setFilter(i)} />
             ))}

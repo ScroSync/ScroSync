@@ -10,10 +10,10 @@ export const device = {
   keychain: new Map<string, string>(),
   /** Set to make the next database open fail. */
   openError: null as Error | null,
-  files: new Map<string, string>(),
+  files: new Map<string, string | Uint8Array>(),
   diskFull: false,
   /** What the share sheet read from each shared file. */
-  shared: [] as (string | undefined)[],
+  shared: [] as (string | Uint8Array | undefined)[],
   cookiesCleared: 0,
   /** Every question asked, and the answer the user gives. */
   asked: [] as string[],
@@ -62,10 +62,10 @@ export class File {
   create() {
     device.files.set(this.uri, '');
   }
-  async write(text: string) {
+  async write(data: string | Uint8Array) {
     await new Promise((r) => setTimeout(r, 5));
     if (device.diskFull) throw new Error('No space left on device');
-    device.files.set(this.uri, text);
+    device.files.set(this.uri, data);
   }
 }
 export const shareAsync = async (uri: string) => void device.shared.push(device.files.get(uri));

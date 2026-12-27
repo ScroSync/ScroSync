@@ -13,8 +13,8 @@ export function pickTextFile(): Promise<{ name: string; text: string } | null> {
   });
 }
 
-export async function saveTextFile(name: string, text: string, mimeType: string): Promise<void> {
-  const url = URL.createObjectURL(new Blob([text], { type: mimeType }));
+export async function saveFile(name: string, data: string | Uint8Array<ArrayBuffer>, mimeType: string): Promise<void> {
+  const url = URL.createObjectURL(new Blob([data], { type: mimeType }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
