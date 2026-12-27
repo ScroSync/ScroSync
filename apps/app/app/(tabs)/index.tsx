@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { calendar, showKeyOf, upNext } from '@scrosync/core';
 import { PROVIDERS } from '@scrosync/adapters';
 import { signedOutProviders } from '@/svod/sync';
-import { Artwork, Avatar, Banner, Button, Card, Divider, Empty, ListRow, Loading, Poster, Progress, Screen, Section, Txt, useToast } from '@/components/ui';
+import { Avatar, Banner, Button, Card, Divider, Empty, ListRow, Loading, Poster, Screen, Section, Txt, useToast } from '@/components/ui';
+import { ContinueCards, type ContinueItem } from '@/components/title/ContinueCards';
 import { EpisodeSheet } from '@/components/title/EpisodeSheet';
-import { openInLabel, useOpenIn } from '@/components/title/OpenInButton';
-import { idsOf, titleOf } from '@/lib/media';
+import { halfWatched, idsOf, titleOf } from '@/lib/media';
 import { today, useLibrary, useLive, useServices } from '@/storage/ServicesProvider';
 
 export default function Home() {
@@ -20,20 +20,19 @@ export default function Home() {
   const signedOut = useLive((x) => signedOutProviders(x));
   const review = useLive((x) => x.store.allDocs('match_review').then((d) => d.length));
   const now = today();
-  const watching = (data?.states ?? [])
-    .filter((x) => x.status === 'in_progress' && x.maxProgressPct != null && x.maxProgressPct < 100)
-    .sort((a, b) => (b.lastWatchedAt ?? '').localeCompare(a.lastWatchedAt ?? ''))
-    .slice(0, 10);
-  const next = data ? upNext(data.states, data.meta, { today: now }).slice(0, 20) : [];
-  // Services that report history without progress never have a half-watched title, so the next episode leads instead.
-  const hero = watching[0];
-  const lead = hero ? undefined : next[0];
-  const heroKey = hero?.canonicalKey ?? lead?.showKey;
-  const service = useOpenIn(heroKey, data?.events);
   if (!data) return <Loading />;
+  const next = upNext(data.states, data.meta, { today: now });
+  // A card has no next episode when an older one was skipped: it then stays on the half-watched one.
+  const watching: ContinueItem[] = halfWatched(data.states).map((state) => ({
+    key: state.canonicalKey,
+    state,
+    next: next.find((e) => e.showKey === state.canonicalKey || `${e.showKey}:s${e.next.season}:e${e.next.episode}` === state.canonicalKey),
+  }));
+  // Services that report history without progress never have a half-watched title, so the next episode leads instead.
+  const lead: ContinueItem[] = watching.length > 0 ? watching : next.slice(0, 1).map((e) => ({ key: e.showKey, next: e }));
+  const rows = next.filter((e) => !lead.some((x) => x.next === e)).slice(0, 20);
   const week = calendar(data.states, data.meta, now, 7);
   const open = (key: string) => router.push({ pathname: '/item/[key]', params: { key } });
-  const posterOf = (key: string) => data.meta.get(showKeyOf(key) ?? key)?.posterPath;
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -50,10 +49,6 @@ export default function Home() {
     </View>
   );
 
-  const heroShow = showKeyOf(heroKey ?? '') ?? heroKey;
-  // Not when an older episode was skipped: the card then stays on the half-watched one.
-  const heroNext = next.find((e) => e.showKey === heroKey || `${e.showKey}:s${e.next.season}:e${e.next.episode}` === heroKey);
-  const rows = next.filter((e) => e.showKey !== heroShow);
   const dayLabel = (d: string) =>
     d === now
       ? 'Today'
@@ -69,14 +64,13 @@ export default function Home() {
     });
   };
 
-  const markHeroWatched = () => {
-    if (heroNext) return markNext(heroNext);
-    if (!hero) return;
-    const ids = idsOf(hero.canonicalKey, data.meta.get(showKeyOf(hero.canonicalKey) ?? hero.canonicalKey));
+  const markCard = ({ key, state, next: episode }: ContinueItem) => {
+    if (episode) return markNext(episode);
+    const ids = idsOf(key, data.meta.get(showKeyOf(key) ?? key));
     if (!ids) return;
     const undo = s.library.markWatchedWithUndo(ids);
     toast({
-      message: `${titleOf(hero.canonicalKey, hero, data.meta)} marked watched`,
+      message: `${titleOf(key, state, data.meta)} marked watched`,
       action: { label: 'Undo', onPress: () => void undo.then((run) => run()) },
     });
   };
@@ -125,7 +119,7 @@ export default function Home() {
         </Card>
       ) : null}
 
-      {!heroKey ? (
+      {lead.length === 0 ? (
         <Empty
           art="empty-home"
           title="Nothing to watch yet"
@@ -140,32 +134,7 @@ export default function Home() {
         </Empty>
       ) : (
         <>
-          <Artwork
-            path={posterOf(heroKey)}
-            onPress={() => open(heroKey)}
-            accessibilityLabel={`${hero ? 'Continue' : 'Next'}: ${titleOf(heroKey, hero, data.meta)}`}
-            overlay={
-              <>
-                {service ? (
-                  <Button size="sm" icon="play" label={service.name} accessibilityLabel={openInLabel(service)} onPress={() => void Linking.openURL(service.url)} />
-                ) : (
-                  <Button size="sm" label="Details" onPress={() => open(heroKey)} />
-                )}
-                <Button size="sm" kind="secondary" icon="check" accessibilityLabel="Mark watched" onPress={markHeroWatched} />
-              </>
-            }
-          >
-            <Txt variant="label" tone="link" weight={600}>{hero ? 'CONTINUE' : 'WATCH NEXT'}</Txt>
-            <Txt variant="hero" tone="white" numberOfLines={1} className="text-[26px] leading-[32px]">{titleOf(heroNext?.showKey ?? heroKey, hero, data.meta)}</Txt>
-            <View className="max-w-[44%] gap-1.5">
-              <Txt variant="sub" tone="white" numberOfLines={1}>
-                {heroNext
-                  ? `S${heroNext.next.season} · E${heroNext.next.episode}${heroNext.next.name ? ` · ${heroNext.next.name}` : ''}`
-                  : `${Math.round(hero?.maxProgressPct ?? 0)}% watched`}
-              </Txt>
-              <Progress pct={hero ? (hero.maxProgressPct ?? 0) : (lead!.progress.watched * 100) / Math.max(1, lead!.progress.aired)} />
-            </View>
-          </Artwork>
+          <ContinueCards items={lead} data={data} onWatched={markCard} />
 
           {next.length === 0 || rows.length > 0 ? <Section title="Up next" action="All" onAction={() => router.push('/library')} /> : null}
           {rows.length === 0 ? (

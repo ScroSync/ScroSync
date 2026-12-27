@@ -3,7 +3,7 @@ import { exportScroSync } from '@scrosync/resolver';
 import { Button, Card, Icon, Row, Screen, Txt, useTheme } from '@/components/ui';
 import { errorText } from '@/lib/errors';
 import { importFromFile } from '@/lib/importer';
-import { saveTextFile } from '@/storage/files';
+import { saveFile } from '@/storage/files';
 import { useServices } from '@/storage/ServicesProvider';
 
 /** Imports run on this device and sync like any other change, so they work offline and in Strict E2EE. */
@@ -32,7 +32,7 @@ export default function ImportExport() {
   const exportFile = () =>
     run(async () => {
       const backup = await exportScroSync(s.store);
-      await saveTextFile(`scrosync-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup), 'application/json');
+      await saveFile(`scrosync-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup), 'application/json');
       return `Exported ${backup.watchEvents.length} plays, ${backup.mediaStates.length} titles, ${backup.lists.length} lists.`;
     });
 

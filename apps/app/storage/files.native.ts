@@ -8,9 +8,9 @@ export async function pickTextFile(): Promise<{ name: string; text: string } | n
   return asset ? { name: asset.name, text: await new File(asset.uri).text() } : null;
 }
 
-export async function saveTextFile(name: string, text: string, mimeType: string): Promise<void> {
+export async function saveFile(name: string, data: string | Uint8Array<ArrayBuffer>, mimeType: string): Promise<void> {
   const f = new File(Paths.cache, name);
   f.create({ overwrite: true });
-  await f.write(text);
+  await f.write(data);
   await Sharing.shareAsync(f.uri, { mimeType, dialogTitle: name });
 }

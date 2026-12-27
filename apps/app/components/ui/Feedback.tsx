@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Modal, PanResponder, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { ART, type ArtName } from '../art';
@@ -65,22 +65,43 @@ export function Loading() {
   );
 }
 
-/** Bottom sheet: full-screen dimmed backdrop, rounded panel pinned to the bottom. Mount only while open. */
+/** Bottom sheet: full-screen dimmed backdrop, rounded panel pinned to the bottom. Drag the handle down, or tap it or the backdrop, to close. */
 export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const [y] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (visible) y.setValue(0);
+  }, [visible, y]);
+  const slideOut = useRef(onClose);
+  useEffect(() => {
+    slideOut.current = () => Animated.timing(y, { toValue: height, duration: 180, useNativeDriver: false }).start(() => onClose());
+  });
+  const [handle] = useState(() => {
+    const back = () => Animated.spring(y, { toValue: 0, bounciness: 0, useNativeDriver: false }).start();
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_, g) => (g.dy > 80 || g.vy > 0.5 || Math.hypot(g.dx, g.dy) < 4 ? slideOut.current() : back()),
+      onPanResponderTerminate: back,
+    });
+  });
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View className="flex-1 justify-end">
         <Pressable onPress={onClose} accessibilityLabel="Close" className="absolute inset-0 bg-[#00000080]" />
-        <View
-          className="max-h-[92%] w-full max-w-[560px] gap-3 self-center rounded-t-sheet bg-surface p-5"
-          style={{ paddingBottom: insets.bottom + 20 }}
+        <Animated.View
+          className="max-h-[92%] w-full max-w-[560px] self-center rounded-t-sheet bg-surface px-5"
+          style={{ paddingBottom: insets.bottom + 20, transform: [{ translateY: y }] }}
         >
-          <View className="h-[5px] w-9 self-center rounded-full bg-border" />
+          <View {...handle.panHandlers} testID="sheet-handle" className="-mx-5 h-11 touch-none cursor-grab items-center justify-center">
+            <View className="h-[5px] w-9 rounded-full bg-border" />
+          </View>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerClassName="gap-3">
             {children}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

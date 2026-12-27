@@ -4,7 +4,7 @@ import { ENTITIES } from '@scrosync/core';
 import { PROVIDERS } from '@scrosync/adapters';
 import { Button, Card, Divider, ListRow, Loading, Screen, Section, Txt } from '@/components/ui';
 import { errorText } from '@/lib/errors';
-import { saveTextFile } from '@/storage/files';
+import { saveFile } from '@/storage/files';
 import { useLive, useServices } from '@/storage/ServicesProvider';
 
 export default function Diagnostics() {
@@ -62,7 +62,7 @@ export default function Diagnostics() {
           label="Export debug report"
           onPress={() => {
             setError(null);
-            void saveTextFile('scrosync-debug.json', JSON.stringify({ platform: Platform.OS, at: new Date().toISOString(), svod: info.svod }, null, 2), 'application/json').catch((e) =>
+            void saveFile('scrosync-debug.json', JSON.stringify({ platform: Platform.OS, at: new Date().toISOString(), svod: info.svod }, null, 2), 'application/json').catch((e) =>
               setError(`The report was not exported. ${errorText(e)}`),
             );
           }}
