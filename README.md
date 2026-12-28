@@ -59,7 +59,9 @@ Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 ## License
 
 ScroSync is free software under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). If you
-run a modified version as a network service, offer its source to the people who use it (section 13).
+run a modified version as a network service, offer its source to the people who use it (section 13). An
+[additional permission](APP_STORE_EXCEPTION.md) allows distribution through app stores such as the Apple App Store and
+Google Play.
 
 Third-party parts keep their own licences, for example the Lucide icons (ISC) and the Expo template notice in
 `apps/app/LICENSE` (MIT).
