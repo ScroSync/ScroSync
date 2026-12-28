@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="23 December 2026">
+    <LegalPage title="Privacy policy" updated="28 December 2026">
       <p>
         This policy covers this website and ScroSync Hosted, run by {LEGAL_NAME}. If you host ScroSync yourself, your
         data stays on your server and this policy does not apply to it.
@@ -22,7 +22,8 @@ export default function Privacy() {
         <li>
           <strong>Your account:</strong> your email address, encrypted, with a keyed hash that lets us find it when you
           sign in. Your password only as an Argon2 hash. If you ask for a password reset, a hash of the link, deleted once
-          it is used or within two hours.
+          it is used or within two hours. If you sign in with Google or Apple, a hash of the number they know you by, and
+          no password.
         </li>
         <li>
           <strong>Your library, in Hybrid mode:</strong> the titles and episodes you watched, when, how far, on which
@@ -66,6 +67,10 @@ export default function Privacy() {
         <li>
           <strong>Payments:</strong> Dodo Payments receives your email address when you pay on the web. Apple or Google
           handles purchases on a phone, and IAPKit confirms them for us.
+        </li>
+        <li>
+          <strong>Google and Apple sign-in:</strong> if you choose it, Google or Apple learns that you use ScroSync and
+          tells us your email address. We ask for nothing else and cannot see the rest of your account there.
         </li>
         <li>
           <strong>Email:</strong> {EMAIL_PROVIDER} receives your email address when you ask for a password reset, to send

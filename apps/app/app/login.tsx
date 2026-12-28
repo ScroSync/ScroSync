@@ -1,8 +1,12 @@
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
 import { Link, Redirect } from 'expo-router';
+import type { SocialProof, SocialProvider } from '@scrosync/core';
+import { SocialButton } from '@/components/SocialButton';
 import { Button, Field, Icon, Illustration, Screen, Segmented, Txt, useTheme } from '@/components/ui';
-import { errorText } from '@/lib/errors';
+import { errorCode, errorText } from '@/lib/errors';
+import { NOT_COMPLETED, PROVIDER_NAME, askProvider, hasReturned, takeReturn } from '@/lib/social';
+import type { Credentials } from '@/storage/account';
 import { useServices } from '@/storage/ServicesProvider';
 
 export default function Login() {
@@ -12,35 +16,87 @@ export default function Login() {
   const [server, setServer] = useState(initialServer);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState(0);
   const [advanced, setAdvanced] = useState(false);
-  const [created, setCreated] = useState(false);
+  const [clientIds, setClientIds] = useState<Partial<Record<SocialProvider, string>>>({});
+  const [linking, setLinking] = useState<SocialProof | null>(null); // waits for the password of the account it belongs to
 
-  if (s.signedIn) return <Redirect href={created ? '/setup' : '/'} />;
-
-  const submit = async (register: boolean) => {
+  const run = async (fn: () => Promise<void>) => {
     if (busy) return; // the keyboard's Enter does not know the disabled button
     setBusy(true);
     setError(null);
     try {
-      setCreated(register);
-      await s.signIn(server.trim(), { email: email.trim(), password, register, inviteCode: register && invite.trim() ? invite.trim() : undefined });
+      await fn();
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
     }
   };
+  const signIn = (c: Credentials) => run(() => s.signIn(server.trim(), c));
+  const submit = (register: boolean) => signIn({ email: email.trim(), password, register });
+  const signInWith = async (social: SocialProof) => {
+    try {
+      await s.signIn(initialServer, { social });
+    } catch (e) {
+      if (errorCode(e) !== 'LINK_NEEDS_PASSWORD') throw e;
+      setPassword('');
+      setLinking(social);
+    }
+  };
+
+  useEffect(() => {
+    void s.api.socialClientIds().then(setClientIds, () => undefined); // offline: email and password are still there
+    const back = takeReturn('signIn');
+    if (back) void run(() => (back.proof ? signInWith(back.proof) : Promise.reject(new Error(NOT_COMPLETED))));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (s.signedIn) return <Redirect href={hasReturned('delete') ? '/settings' : s.created ? '/setup' : '/'} />;
+
+  if (linking) {
+    const name = PROVIDER_NAME[linking.provider];
+    const connect = () => void signIn({ social: linking, password });
+    return (
+      <Screen hero={<Illustration name="welcome" />}>
+        <Txt variant="largeTitle">Connect {name}</Txt>
+        <Txt tone="muted">You already have a ScroSync account with this email. Enter its password once. After that, {name} is enough.</Txt>
+        <Field testID="link-password" label="ScroSync password" icon="lock-keyhole" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" textContentType="password" onSubmitEditing={connect} />
+        <Link href="/reset-password" accessibilityRole="link">
+          <Txt tone="link" weight={600}>Forgot password?</Txt>
+        </Link>
+        {error ? <Txt tone="danger">{error}</Txt> : null}
+        <Button testID="link-submit" label="Connect and sign in" onPress={connect} disabled={busy || !password} busy={busy} />
+        <Button kind="ghost" label="Back" disabled={busy} onPress={() => { setLinking(null); setPassword(''); setError(null); }} />
+      </Screen>
+    );
+  }
 
   const isDefaultServer = server.trim() === initialServer;
+  // The provider answers to this app's own server, so a typed one has email and password only.
+  // On iOS, App Store rule 4.8 does not allow Google without a private option such as Apple.
+  const offered = isDefaultServer && (Platform.OS !== 'ios' || clientIds.APPLE);
+  const providers = offered ? (['GOOGLE', 'APPLE'] as const).filter((p) => clientIds[p]) : [];
 
   return (
     <Screen hero={<Illustration name="welcome" />}>
       <Txt variant="largeTitle">ScroSync</Txt>
       <Txt tone="muted">Everything you watch, in one place.</Txt>
+      {providers.map((p) => (
+        <SocialButton
+          key={p}
+          provider={p}
+          disabled={busy}
+          onPress={() =>
+            void run(async () => {
+              const proof = await askProvider(p, clientIds[p]!, initialServer, 'signIn');
+              if (proof) await signInWith(proof);
+            })
+          }
+        />
+      ))}
+      {providers.length > 0 ? <Txt variant="sub" tone="muted" center>or with your email</Txt> : null}
       <Segmented items={['Create account', 'Sign in']} value={mode} onChange={setMode} />
       <Field testID="login-email" label="Email" icon="mail" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="username" />
       <Field
@@ -54,17 +110,6 @@ export default function Login() {
         textContentType="password"
         onSubmitEditing={() => void submit(mode === 0)}
       />
-      {mode === 0 ? (
-        <Field
-          testID="login-invite"
-          label="Invite code (if required)"
-          icon="key-round"
-          value={invite}
-          onChangeText={setInvite}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-      ) : null}
       <Pressable
         testID="login-advanced"
         onPress={() => setAdvanced(!advanced)}

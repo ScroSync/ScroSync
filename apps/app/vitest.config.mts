@@ -11,7 +11,7 @@ export default defineConfig({
       { find: '@/bridge/transport', replacement: here('./bridge/transport.native.ts') },
       ...[
         'react-native', '@preeternal/react-native-cookie-manager', 'expo-crypto', 'expo-document-picker', 'expo-file-system',
-        'expo-image', 'expo-secure-store', 'expo-sharing', 'expo-sqlite',
+        'expo-image', 'expo-secure-store', 'expo-sharing', 'expo-sqlite', 'expo-web-browser',
       ].map((find) => ({ find, replacement: device })),
       { find: /^@\//, replacement: here('./') },
     ],

@@ -113,6 +113,8 @@ connection shows **Reconnect**; nothing is lost in the meantime.
 - **Trakt:** pulls `/sync/history` (latest watched timestamp per movie/episode) when it changed and once a day, and
   `/sync/playback` episode progress; pushes new completed plays to `/sync/history` and episode resume points to
   `/scrobble/pause`. The sign-in renews itself. Connections made before this existed ask you to reconnect once.
+  A free Trakt account can connect two community apps. If Trakt says *Connection limit reached*, remove one under
+  Trakt → Settings → Apps.
 - **SIMKL:** checks `/sync/activities` first, then pulls `/sync/all-items` with `date_from` (initial full library
   once, then incremental via the stored cursor), per-episode watched timestamps and `/sync/playback/episodes`;
   pushes `/sync/history` and `/scrobble/pause`.
@@ -162,8 +164,8 @@ run a server for other people, `SCROSYNC_BLOCK_PRIVATE_ADDRESSES=true` keeps the
 | --- | --- |
 | `SCROSYNC_INTEGRATION_SYNC_INTERVAL_MS` | Background sync interval in milliseconds (default 900000; 0 disables). |
 | `SCROSYNC_BLOCK_PRIVATE_ADDRESSES` | `true` refuses media servers on private or local addresses (default `false`). |
-| `SCROSYNC_TRAKT_CLIENT_ID`, `SCROSYNC_TRAKT_CLIENT_SECRET` | Turns on Trakt. Create an app at trakt.tv/oauth/applications with the redirect URI `urn:ietf:wg:oauth:2.0:oob`. |
-| `SCROSYNC_SIMKL_CLIENT_ID` | Turns on SIMKL. |
+| `SCROSYNC_TRAKT_CLIENT_ID`, `SCROSYNC_TRAKT_CLIENT_SECRET` | Turns on Trakt. Create an app at developer.trakt.tv/apps. Trakt gives new apps no client secret; leave it empty then. |
+| `SCROSYNC_SIMKL_CLIENT_ID` | Turns on SIMKL. Create an *AUTH V2* app at simkl.com/settings/developer, for devices that sign in with a PIN. |
 | `SCROSYNC_ANILIST_CLIENT_ID` | Turns on AniList (implicit grant). |
 
 Everything else is in [Self-hosting](/docs/self-hosting).

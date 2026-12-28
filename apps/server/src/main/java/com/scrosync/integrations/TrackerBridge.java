@@ -34,8 +34,10 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -58,7 +60,7 @@ class TrackerBridge {
 
     private static final Pattern EPISODE_MARKER = Pattern.compile("^S(\\d{1,9})E(\\d{1,9})$", Pattern.CASE_INSENSITIVE);
     private static final String TRAKT_PAGE_LIMIT = "100";
-    /** Trakt tokens live about a day; a sync takes minutes, so an hour left is always enough for one. */
+    /** Trakt tokens live about a day, SIMKL's a week; a sync takes minutes, so an hour left is always enough for one. */
     private static final long REFRESH_BEFORE_SECONDS = 3600;
     /** Plays per request. Each batch is recorded once sent, so a failure repeats one batch at most. */
     private static final int HISTORY_BATCH = 500;
@@ -69,10 +71,11 @@ class TrackerBridge {
     private final MetadataService metadata;
     private final ScrobbleService scrobbles;
     private final JsonMapper json;
-    private final String traktUrl, traktId, traktSecret, simklUrl, simklId, anilistUrl, anilistId;
+    private final String traktUrl, traktAuthUrl, traktId, traktSecret, simklUrl, simklId, anilistUrl, anilistId;
 
     TrackerBridge(ConnectionService connections, MetadataService metadata, ScrobbleService scrobbles, JsonMapper json,
                   @Value("${scrosync.trakt.url:https://api.trakt.tv}") String traktUrl,
+                  @Value("${scrosync.trakt.auth-url:https://auth.trakt.tv}") String traktAuthUrl,
                   @Value("${scrosync.trakt.client-id:}") String traktId,
                   @Value("${scrosync.trakt.client-secret:}") String traktSecret,
                   @Value("${scrosync.simkl.url:https://api.simkl.com}") String simklUrl,
@@ -84,6 +87,7 @@ class TrackerBridge {
         this.scrobbles = scrobbles;
         this.json = json;
         this.traktUrl = traktUrl;
+        this.traktAuthUrl = traktAuthUrl;
         this.traktId = traktId;
         this.traktSecret = traktSecret;
         this.simklUrl = simklUrl;
@@ -96,15 +100,15 @@ class TrackerBridge {
         return switch (type) {
             case "TRAKT" -> {
                 require(traktId);
-                var r = Http.client(traktUrl, Map.of()).post().uri("/oauth/device/code").body(Map.of("client_id", traktId)).retrieve().body(JsonNode.class);
+                var r = Http.client(traktAuthUrl, Map.of()).post().uri("/oauth/device/code").body(Map.of("client_id", traktId)).retrieve().body(JsonNode.class);
                 yield new Start(type, r.path("user_code").asString(), r.path("verification_url").asString(), r.path("device_code").asString(),
                         r.path("interval").asInt(5), r.path("expires_in").asInt(600));
             }
             case "SIMKL" -> {
                 require(simklId);
-                var r = Http.client(simklUrl, Map.of()).get().uri(u -> u.path("/oauth/pin").queryParam("client_id", simklId).build()).retrieve().body(JsonNode.class);
-                String code = r.path("user_code").asString();
-                yield new Start(type, code, r.path("verification_url").asString("https://simkl.com/pin"), code, r.path("interval").asInt(5), r.path("expires_in").asInt(900));
+                var r = simklAuth("/oauth2/device", Map.of("scope", "media:read media:write"));
+                yield new Start(type, r.path("user_code").asString(), r.path("verification_uri").asString("https://simkl.com/pin"), r.path("device_code").asString(),
+                        r.path("interval").asInt(5), r.path("expires_in").asInt(900));
             }
             default -> {
                 require(anilistId);
@@ -117,21 +121,37 @@ class TrackerBridge {
     Optional<Map<String, Object>> poll(String type, String deviceCode) {
         try {
             JsonNode r = switch (type) {
-                case "TRAKT" -> Http.client(traktUrl, Map.of()).post().uri("/oauth/device/token")
-                        .body(Map.of("code", deviceCode, "client_id", traktId, "client_secret", traktSecret)).retrieve().body(JsonNode.class);
-                case "SIMKL" -> Http.client(simklUrl, Map.of()).get()
-                        .uri(u -> u.path("/oauth/pin/{code}").queryParam("client_id", simklId).build(deviceCode)).retrieve().body(JsonNode.class);
+                case "TRAKT" -> Http.client(traktAuthUrl, Map.of()).post().uri("/oauth/device/token")
+                        .body(traktApp(Map.of("code", deviceCode))).retrieve().body(JsonNode.class);
+                case "SIMKL" -> simklAuth("/oauth2/token", Map.of("grant_type", "urn:ietf:params:oauth:grant-type:device_code", "device_code", deviceCode));
                 default -> throw new ApiException(HttpStatus.BAD_REQUEST, "NO_DEVICE_FLOW");
             };
             return credentials(r);
         } catch (RestClientResponseException e) {
-            // Trakt answers 400 while the user has not approved yet, 429 if polled too fast.
+            // Trakt and SIMKL answer 400 while the user has not approved yet, 429 if polled too fast.
             if (e.getStatusCode().value() == 400 || e.getStatusCode().value() == 429 || e.getStatusCode().value() == 404) return Optional.empty();
             throw e;
         }
     }
 
-    /** Only Trakt sends a refresh token. SIMKL tokens last until the user revokes them, AniList tokens a year. */
+    /** Adds who we are. New Trakt apps get no client secret, so it is sent only when there is one. */
+    private Map<String, String> traktApp(Map<String, String> body) {
+        var all = new HashMap<>(body);
+        all.put("client_id", traktId);
+        if (!traktSecret.isBlank()) all.put("client_secret", traktSecret);
+        return all;
+    }
+
+    /** SIMKL's sign-in ("AUTH V2") takes forms, not JSON. */
+    private JsonNode simklAuth(String path, Map<String, String> fields) {
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("client_id", simklId);
+        fields.forEach(form::add);
+        return Http.client(simklUrl, Map.of("User-Agent", "scrosync/1.0")).post().uri(path)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(JsonNode.class);
+    }
+
+    /** AniList sends no refresh token: its tokens last a year. */
     private static Optional<Map<String, Object>> credentials(JsonNode r) {
         String token = text(r, "access_token");
         if (token == null || token.isBlank()) return Optional.empty();
@@ -142,22 +162,23 @@ class TrackerBridge {
     }
 
     /** Runs under the connection's claim, so two runs never use up the same refresh token. */
-    private String traktToken(UUID user, Connection c, JsonNode creds) {
+    private String token(UUID user, Connection c, JsonNode creds) {
         String refresh = text(creds, "refreshToken");
-        // Signed in before refresh tokens were stored: works until Trakt refuses it.
+        // AniList, or signed in before refresh tokens were stored: works until the tracker refuses it.
         if (refresh == null || creds.path("expiresAt").asLong(0) - Instant.now().getEpochSecond() > REFRESH_BEFORE_SECONDS) {
             return creds.path("token").asString();
         }
         JsonNode r;
         try {
-            r = Http.client(traktUrl, Map.of()).post().uri("/oauth/token").body(Map.of("refresh_token", refresh,
-                    "client_id", traktId, "client_secret", traktSecret, "redirect_uri", "urn:ietf:wg:oauth:2.0:oob",
-                    "grant_type", "refresh_token")).retrieve().body(JsonNode.class);
+            r = c.type().equals("SIMKL")
+                    ? simklAuth("/oauth2/token", Map.of("grant_type", "refresh_token", "refresh_token", refresh))
+                    : Http.client(traktAuthUrl, Map.of()).post().uri("/oauth/token").body(traktApp(Map.of("refresh_token", refresh,
+                            "redirect_uri", "urn:ietf:wg:oauth:2.0:oob", "grant_type", "refresh_token"))).retrieve().body(JsonNode.class);
         } catch (HttpClientErrorException.BadRequest e) {
             throw signInAgain();
         }
         var fresh = credentials(r).orElseThrow(() -> new ApiException(HttpStatus.BAD_GATEWAY, "UPSTREAM_ERROR"));
-        // Trakt replaced the refresh token as well: store it before anything else can fail.
+        // The old access token is dead, and Trakt replaced the refresh token as well: store them before anything else can fail.
         connections.saveCredentials(user, c.id(), json.valueToTree(fresh));
         return (String) fresh.get("token");
     }
@@ -168,7 +189,7 @@ class TrackerBridge {
     }
 
     SyncReport sync(UUID user, Connection c, JsonNode creds) {
-        String token = c.type().equals("TRAKT") ? traktToken(user, c, creds) : creds.path("token").asString();
+        String token = token(user, c, creds);
         RestClient http = Http.patient(switch (c.type()) {
             case "TRAKT" -> Http.client(traktUrl, Map.of("Authorization", "Bearer " + token,
                     "trakt-api-version", "2", "trakt-api-key", traktId));
