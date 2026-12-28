@@ -1,4 +1,5 @@
 # Asks first-time contributors to sign CLA.md and records signatures on the cla-signatures branch.
+# The ruleset on main requires the "cla" check, so an unsigned pull request cannot be merged.
 # pull_request_target runs with this repository's token but never checks out the pull request's code.
 # GitHub blocks pull_request_target in public repositories by default: a repository Actions policy must allow it for this
 # file. The branch must already hold signatures/version1/cla.json; the action cannot create that file.

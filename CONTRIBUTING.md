@@ -11,9 +11,10 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Contributor License Agreement
 
-Before your first pull request is merged, you sign the [CLA](CLA.md) by posting the comment the bot asks for. ScroSync
-is AGPL-licensed, and the app stores' terms do not fit the AGPL; the CLA is what lets your code ship in the iOS and
-Android apps. You keep your copyright, and every version with your code stays available under the AGPL.
+By opening a pull request you accept the [CLA](CLA.md). On your first one a bot asks you to confirm with a comment, and
+the pull request cannot be merged until you do. ScroSync is AGPL-licensed, and the app stores' terms do not fit the
+AGPL; the CLA is what lets your code ship in the iOS and Android apps. You keep your copyright, and every version with
+your code stays available under the AGPL.
 
 ## Set up
 
