@@ -49,7 +49,7 @@ a reverse proxy? See [Self-hosting](apps/docs/content/docs/self-hosting.mdx).
 ## Contributing
 
 Bug reports, ideas and code are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, tests and the rules the code
-keeps. Your first pull request asks you to sign the [CLA](CLA.md). Everyone follows the
+keeps. By opening a pull request you accept the [CLA](CLA.md). Everyone follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Security

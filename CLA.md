@@ -6,18 +6,19 @@ Thank you for contributing to ScroSync. This agreement lets the project keep shi
 ScroSync is offered, including app stores whose terms do not fit the GNU AGPL. You keep the copyright in your
 contribution.
 
-To sign, comment on your pull request with:
+**By opening a pull request you accept this agreement.** On your first one a bot asks you to confirm it with this comment:
 
 > I have read the CLA Document and I hereby sign the CLA
 
-A bot records your GitHub user name, the pull request and the time. You sign once; it covers all your later
-contributions.
+The bot records your GitHub user name, the pull request and the time. You confirm once; it covers all your later
+contributions. A pull request cannot be merged until everyone who has commits in it has confirmed. If you do not accept
+the agreement, do not open a pull request; an issue is still welcome.
 
 ## Definitions
 
 - **Maintainer** means the owner of the GitHub account `Kallz02`, who runs the ScroSync project, and anyone the
   Maintainer later transfers the project to.
-- **You** means the person who signs, or the legal entity on whose behalf you sign.
+- **You** means the person who opens the pull request or signs, or the legal entity on whose behalf they do so.
 - **Contribution** means any original work of authorship, including changes to existing work, that you submit to the
   ScroSync project for inclusion, through a pull request, an issue, a comment or any other channel the project uses.
   Work you mark in writing as "Not a Contribution" is excluded.
