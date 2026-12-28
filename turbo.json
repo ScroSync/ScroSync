@@ -6,7 +6,7 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "env": ["SCROSYNC_ORIGINS"],
-      "outputs": ["build/libs/**", "dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["build/libs/**", "dist/**", ".next/**", "!.next/cache/**", "out/**"]
     },
     "test": {
       "dependsOn": ["^build"],

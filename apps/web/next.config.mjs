@@ -3,6 +3,9 @@ const REQUIRED = ['NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_APP_URL', 'NEXT_PUBLIC_DO
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  // Plain files in out/, so any static host can serve the site. There is no server to resize images.
+  output: 'export',
+  images: { unoptimized: true },
 };
 
 /** Without these the trial and docs buttons lead nowhere and the legal pages name nobody, so the build stops instead. */

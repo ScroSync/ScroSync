@@ -5,7 +5,10 @@ import { TransportError, type TransportErrorKind } from '../bridge/protocol';
 const BY_CODE: Record<string, string> = {
   INVALID_CREDENTIALS: 'Wrong email or password.',
   EMAIL_TAKEN: 'An account with this email already exists. Sign in instead.',
-  INVALID_INVITE: 'This server needs a valid invite code.',
+  LINK_NEEDS_PASSWORD: 'An account with this email already exists. Enter its password to connect it.',
+  INVALID_SOCIAL_TOKEN: 'This sign-in has expired or was not meant for this app. Try again.',
+  EMAIL_NOT_VERIFIED: 'Google or Apple has not confirmed your email address yet. Confirm it there, then try again.',
+  SIGN_IN_METHOD_UNAVAILABLE: 'This server does not offer that way to sign in.',
   REGISTRATION_CLOSED: 'This server is not accepting new accounts.',
   RATE_LIMITED: 'Too many tries. Wait a minute, then try again.',
   PAYLOAD_TOO_LARGE: 'This is too much data for one request. Make your largest list or note smaller, then sync again.',

@@ -75,7 +75,8 @@ class SecurityConfig {
             source.registerCorsConfiguration("/api/**", config);
         }
         // A proxy may not forward the public port. Origin equal to Host is the same site whatever the port.
-        return request -> sameSite(request) ? null : source.getCorsConfiguration(request);
+        // Google and Apple post their sign-in answer from their own pages.
+        return request -> sameSite(request) || request.getServletPath().equals("/api/v1/auth/callback") ? null : source.getCorsConfiguration(request);
     }
 
     private static boolean sameSite(HttpServletRequest request) {

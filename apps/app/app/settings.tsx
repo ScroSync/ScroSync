@@ -3,13 +3,15 @@ import { router } from 'expo-router';
 import { Linking, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { rematch } from '@scrosync/resolver';
-import type { Account } from '@scrosync/core';
+import { ApiError, type Account, type SocialProof } from '@scrosync/core';
+import { LegalLinks } from '@/components/LegalLinks';
 import { Button, Card, Field, Icon, Loading, Row, Screen, Section, Segmented, Txt, useTheme } from '@/components/ui';
 import { fetchBillingStatus } from '@/lib/billing';
 import { errorText } from '@/lib/errors';
 import { confirm } from '@/lib/media';
 import { SOURCE_URL, SPONSORS_URL } from '@/lib/links';
 import { setPassphrase, setPrivacyMode } from '@/lib/privacy';
+import { NOT_COMPLETED, PROVIDER_NAME, askProvider, takeReturn } from '@/lib/social';
 import { unsentChanges } from '@/storage/account';
 import { localApiKeys, saveTmdbToken } from '@/storage/metadataKeys';
 import { timeZone, useLive, useServices } from '@/storage/ServicesProvider';
@@ -49,6 +51,20 @@ export default function Settings() {
       rerender((n) => n + 1);
     }
   };
+
+  const deleteAccount = async (proof: { password: string } | SocialProof) => {
+    await s.api.request('DELETE', '/api/v1/account', proof);
+    setDeletePass('');
+    await s.signOut();
+    router.replace('/login');
+  };
+  // Without a password, a fresh sign-in at Google or Apple proves who asks.
+  const signIn = account?.signIn ?? ['PASSWORD'];
+  const deleteWith = signIn.includes('PASSWORD') ? null : (['GOOGLE', 'APPLE'] as const).find((p) => signIn.includes(p));
+  useEffect(() => {
+    const back = takeReturn('delete'); // web: confirmed before the page left for the provider
+    if (back) void run(() => (back.proof ? deleteAccount(back.proof) : Promise.reject(new Error(NOT_COMPLETED))));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** First device picks the salt (set-once on the server); later devices derive from it and must match existing ciphertext. */
   const unlock = () =>
@@ -192,6 +208,7 @@ export default function Settings() {
         <Txt variant="sub" tone="muted">
           TVmaze and Wikipedia data are used under CC BY-SA 4.0. Wikidata is CC0.
         </Txt>
+        <Txt variant="sub" tone="muted">ScroSync uses Trakt but is not endorsed or certified by Trakt.</Txt>
         <Row>
           <Txt variant="sub" tone="link" onPress={() => void Linking.openURL('https://www.tvmaze.com/')}>
             TVmaze
@@ -212,10 +229,11 @@ export default function Settings() {
 
       <Section title="About" />
       <Card>
-        <Txt variant="sub" tone="muted">ScroSync is free software under the GNU AGPL v3.</Txt>
+        <Txt variant="sub" tone="muted">ScroSync is free software under the GNU AGPL v3, with an exception for app stores.</Txt>
         <Txt variant="sub" tone="link" onPress={() => void Linking.openURL(SOURCE_URL)}>
           Source code
         </Txt>
+        <LegalLinks />
       </Card>
 
       <Section title="Appearance" />
@@ -262,11 +280,15 @@ export default function Settings() {
             ? 'Signing out removes your library from this browser.'
             : 'Signing out removes your library from this device and signs the app’s browser out of your streaming services.'}
         </Txt>
-        <Field icon="key-round" label="Password (to delete account)" value={deletePass} onChangeText={setDeletePass} secureTextEntry autoCapitalize="none" />
+        {deleteWith ? (
+          <Txt variant="sub" tone="muted">To delete your account, you sign in with {PROVIDER_NAME[deleteWith]} once more.</Txt>
+        ) : (
+          <Field icon="key-round" label="Password (to delete account)" value={deletePass} onChangeText={setDeletePass} secureTextEntry autoCapitalize="none" />
+        )}
         <Button
           kind="danger"
           label="Delete account"
-          disabled={busy || !deletePass}
+          disabled={busy || (!deleteWith && !deletePass)}
           className="self-stretch"
           onPress={() =>
             void run(async () => {
@@ -276,10 +298,11 @@ export default function Settings() {
                 : '';
               const ok = await confirm('Delete account?', `This permanently deletes your account, library, encrypted data, connector credentials and tokens from the server. This device is signed out and its local data is cleared.${plans}`);
               if (!ok) return;
-              await s.api.request('DELETE', '/api/v1/account', { password: deletePass });
-              setDeletePass('');
-              await s.signOut();
-              router.replace('/login');
+              if (!deleteWith) return deleteAccount({ password: deletePass });
+              const clientId = (await s.api.socialClientIds())[deleteWith];
+              if (!clientId) throw new ApiError(404, 'SIGN_IN_METHOD_UNAVAILABLE');
+              const proof = await askProvider(deleteWith, clientId, s.serverUrl, 'delete');
+              if (proof) await deleteAccount(proof);
             })
           }
         />

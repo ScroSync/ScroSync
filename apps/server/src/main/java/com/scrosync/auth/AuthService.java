@@ -5,16 +5,12 @@ import com.scrosync.ApiException;
 import com.scrosync.billing.BillingService;
 import com.scrosync.crypto.KeyRing;
 import com.scrosync.crypto.UserDataKeyService;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.Arrays;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,7 +34,10 @@ public class AuthService {
     public record Session(UUID userId, String accessToken, long expiresIn,
                           @JsonInclude(JsonInclude.Include.NON_NULL) String refreshToken) {}
 
+    /** passwordHash is null when the account was made with Google or Apple and no password was set since. */
     private record Credential(UUID id, String passwordHash) {}
+
+    public record Social(Session session, boolean created) {}
 
     private record StoredRefresh(UUID id, UUID userId, UUID familyId, OffsetDateTime expiresAt, boolean revoked, boolean justRotated) {}
 
@@ -48,7 +47,6 @@ public class AuthService {
     /** Checked against for unknown emails so login timing does not reveal which accounts exist. */
     private final String dummyHash;
     private final String registrationMode;
-    private final Set<String> inviteCodes;
     private final KeyRing keyRing;
     private final UserDataKeyService dataKeys;
     private final BillingService billing;
@@ -56,8 +54,7 @@ public class AuthService {
 
     AuthService(JdbcClient db, PasswordEncoder passwords, JwtEncoder jwt, KeyRing keyRing, UserDataKeyService dataKeys,
                 BillingService billing, TransactionTemplate tx,
-                @Value("${scrosync.registration-mode:OPEN}") String registrationMode,
-                @Value("${scrosync.invite-codes:}") String inviteCodes) {
+                @Value("${scrosync.registration-mode:OPEN}") String registrationMode) {
         this.db = db;
         this.passwords = passwords;
         this.jwt = jwt;
@@ -67,21 +64,24 @@ public class AuthService {
         this.tx = tx;
         this.dummyHash = passwords.encode(Tokens.random());
         this.registrationMode = registrationMode == null ? "OPEN" : registrationMode.trim().toUpperCase(Locale.ROOT);
-        if (!this.registrationMode.equals("OPEN") && !this.registrationMode.equals("INVITE") && !this.registrationMode.equals("CLOSED")) {
-            throw new IllegalStateException("scrosync.registration-mode must be OPEN, INVITE or CLOSED");
+        if (!this.registrationMode.equals("OPEN") && !this.registrationMode.equals("CLOSED")) {
+            throw new IllegalStateException("scrosync.registration-mode must be OPEN or CLOSED");
         }
-        this.inviteCodes = Arrays.stream(inviteCodes == null ? new String[0] : inviteCodes.split(","))
-                .map(String::trim).filter(s -> !s.isEmpty()).collect(Collectors.toUnmodifiableSet());
     }
 
-    public Session register(String email, String password, String inviteCode) {
+    public Session register(String email, String password) {
+        requireOpen();
+        return create(email, passwords.encode(password), null);
+    }
+
+    private void requireOpen() {
         if (registrationMode.equals("CLOSED")) throw new ApiException(HttpStatus.FORBIDDEN, "REGISTRATION_CLOSED");
-        if (registrationMode.equals("INVITE") && !validInvite(inviteCode)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "INVALID_INVITE");
-        }
+    }
+
+    /** With a password, or with the Google or Apple identity that signs in instead. */
+    private Session create(String email, String passwordHash, SocialSignIn.Identity identity) {
         UUID id = UUID.randomUUID();
         String emailHash = keyRing.emailHash(email);
-        String passwordHash = passwords.encode(password);
         // Made before the transaction opens: no database connection waits for the key store.
         var key = dataKeys.newKey(id);
         return tx.execute(status -> {
@@ -95,6 +95,7 @@ public class AuthService {
             if (inserted == 0) throw new ApiException(HttpStatus.CONFLICT, "EMAIL_TAKEN");
             db.sql("INSERT INTO user_sync_state (user_id) VALUES (:id)").param("id", id).update();
             dataKeys.store(key);
+            if (identity != null) link(id, identity);
             return issue(id, 0, UUID.randomUUID(), UUID.randomUUID());
         });
     }
@@ -104,28 +105,70 @@ public class AuthService {
      * cancelled first, without a transaction: that waits for the payment provider, and an error there keeps the account.
      */
     public void deleteAccount(UUID userId, String password) {
-        var credential = db.sql("SELECT id, password_hash FROM users WHERE id = :id")
-                .param("id", userId).query((rs, row) -> new Credential(rs.getObject("id", UUID.class), rs.getString("password_hash"))).optional();
-        boolean ok = credential.isPresent() && passwords.matches(password, credential.get().passwordHash());
-        if (!ok) throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
+        var hash = db.sql("SELECT password_hash FROM users WHERE id = :id AND password_hash IS NOT NULL").param("id", userId).query(String.class).optional();
+        deleteAccount(userId, password != null && hash.isPresent() && passwords.matches(password, hash.get()));
+    }
+
+    /** The same, confirmed by signing in with Google or Apple again. */
+    public void deleteAccount(UUID userId, SocialSignIn.Identity identity) {
+        deleteAccount(userId, owner(identity).filter(userId::equals).isPresent());
+    }
+
+    private void deleteAccount(UUID userId, boolean confirmed) {
+        if (!confirmed) throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
         billing.endPlans(userId);
         db.sql("DELETE FROM users WHERE id = :id").param("id", userId).update();
     }
 
-    private boolean validInvite(String inviteCode) {
-        if (inviteCode == null || inviteCode.isBlank() || inviteCodes.isEmpty()) return false;
-        byte[] given = inviteCode.trim().getBytes(StandardCharsets.UTF_8);
-        boolean any = false;
-        for (String code : inviteCodes) {
-            any |= MessageDigest.isEqual(given, code.getBytes(StandardCharsets.UTF_8));
+    /**
+     * Signs in with Google or Apple; created is true for a new account. An account that has a password is only linked
+     * together with that password: anyone can register an email without owning it, and would keep a way in.
+     */
+    public Social social(SocialSignIn.Identity identity, String password) {
+        var known = owner(identity);
+        if (known.isPresent()) return new Social(open(known.get()), false);
+        var credential = credential(identity.email());
+        if (credential.isEmpty()) {
+            requireOpen();
+            return new Social(create(identity.email(), null, identity), true);
         }
-        return any;
+        UUID user = credential.get().id();
+        if (credential.get().passwordHash() != null && (password == null || password.isEmpty())) {
+            throw new ApiException(HttpStatus.CONFLICT, "LINK_NEEDS_PASSWORD");
+        }
+        Session session = credential.get().passwordHash() == null ? open(user) : login(identity.email(), password);
+        link(user, identity);
+        return new Social(session, false);
+    }
+
+    private Optional<UUID> owner(SocialSignIn.Identity identity) {
+        return db.sql("SELECT user_id FROM user_identities WHERE provider = :provider AND subject_hash = :subject")
+                .param("provider", identity.provider()).param("subject", keyRing.emailHash(identity.provider() + ":" + identity.subject()))
+                .query(UUID.class).optional();
+    }
+
+    private void link(UUID user, SocialSignIn.Identity identity) {
+        db.sql("INSERT INTO user_identities (provider, subject_hash, user_id) VALUES (:provider, :subject, :user) ON CONFLICT DO NOTHING")
+                .param("provider", identity.provider()).param("subject", keyRing.emailHash(identity.provider() + ":" + identity.subject()))
+                .param("user", user).update();
+    }
+
+    private Session open(UUID user) {
+        return tx.execute(status -> {
+            long changed = db.sql("SELECT " + PasswordChanges.MICROS + " FROM users WHERE id = :id FOR SHARE").param("id", user).query(Long.class)
+                    .optional().orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS"));
+            return issue(user, changed, UUID.randomUUID(), UUID.randomUUID());
+        });
+    }
+
+    private Optional<Credential> credential(String email) {
+        return db.sql("SELECT id, password_hash FROM users WHERE email_hash = :emailHash")
+                .param("emailHash", keyRing.emailHash(email))
+                .query((rs, row) -> new Credential(rs.getObject("id", UUID.class), rs.getString("password_hash"))).optional();
     }
 
     public Session login(String email, String password) {
-        var credential = db.sql("SELECT id, password_hash FROM users WHERE email_hash = :emailHash")
-                .param("emailHash", keyRing.emailHash(email))
-                .query((rs, row) -> new Credential(rs.getObject("id", UUID.class), rs.getString("password_hash"))).optional();
+        var credential = credential(email);
         boolean ok = passwords.matches(password, credential.map(Credential::passwordHash).orElse(dummyHash));
         if (credential.isEmpty() || !ok) throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
         UUID user = credential.get().id();

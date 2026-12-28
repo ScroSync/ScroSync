@@ -1,4 +1,4 @@
-import type { Account } from '@scrosync/core';
+import type { Account, SocialProof } from '@scrosync/core';
 import { transport } from '@/bridge/transport';
 import { confirm } from '@/lib/media';
 import { clearImageCache } from './compliance';
@@ -7,12 +7,7 @@ import { secrets } from './secrets';
 import { clearSyncedSecrets } from './secretsSync';
 import { REFRESH_KEY, createServices, defaultServerUrl, endSession, ownsLibrary, type Services } from './services';
 
-export interface Credentials {
-  email: string;
-  password: string;
-  register?: boolean;
-  inviteCode?: string;
-}
+export type Credentials = { email: string; password: string; register?: boolean } | { social: SocialProof; password?: string };
 
 /** Opens the library on this device. Without an owner the keys go: iOS keeps the Keychain when an app is uninstalled. */
 export async function openServices(onSignedOut: () => void, server?: string): Promise<Services> {
@@ -40,9 +35,9 @@ export async function unsentChanges(s: Services): Promise<number> {
   return (await s.store.outboxSize()) + (await s.store.allDocs('sync_set_aside')).length + notes.length;
 }
 
-/** Signs in on a fresh session. The library stays for its owner; for anyone else the device is emptied first. */
-export async function signInTo(s: Services, c: Credentials): Promise<void> {
-  await s.api.signIn(c.email, c.password, c.register, c.inviteCode);
+/** Signs in on a fresh session, true for a new account. The library stays for its owner; for anyone else the device is emptied first. */
+export async function signInTo(s: Services, c: Credentials): Promise<boolean> {
+  const created = await ('social' in c ? s.api.signInSocial(c.social, c.password) : s.api.signIn(c.email, c.password, c.register));
   const account = await s.api.request<Account>('GET', '/api/v1/account');
   const owns = await ownsLibrary(s, account);
   if (owns === false) {
@@ -62,7 +57,8 @@ export async function signInTo(s: Services, c: Credentials): Promise<void> {
   if (s.serverUrl !== (await defaultServerUrl())) await secrets.set('serverUrl', s.serverUrl);
   await s.store.setMeta('accountId', account.id);
   await s.store.setMeta('accountServer', s.serverUrl);
-  await s.store.setMeta('account', c.email);
+  await s.store.setMeta('account', account.email);
+  return created;
 }
 
 /** Signs out and empties this device. Works offline too. */

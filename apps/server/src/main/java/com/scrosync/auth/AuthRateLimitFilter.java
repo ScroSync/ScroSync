@@ -26,7 +26,7 @@ class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private static final long WINDOW_MS = 60_000;
     private static final Set<String> LIMITED = Set.of(
-            "POST /api/v1/auth/login", "POST /api/v1/auth/register", "POST /api/v1/auth/refresh",
+            "POST /api/v1/auth/login", "POST /api/v1/auth/social", "POST /api/v1/auth/register", "POST /api/v1/auth/refresh",
             "POST /api/v1/auth/password/forgot", "POST /api/v1/auth/password/reset", "DELETE /api/v1/account");
 
     private final int limitPerMinute;

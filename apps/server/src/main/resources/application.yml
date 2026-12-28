@@ -95,9 +95,13 @@ scrosync:
     session-token: ${SCROSYNC_KMS_SESSION_TOKEN:}
   # ALL (default single process) | CORE (auth/sync/account) | WORKER (connectors/webhooks/scrobble/stremio)
   role: ${SCROSYNC_ROLE:ALL}
-  # OPEN | INVITE | CLOSED
+  # OPEN | CLOSED
   registration-mode: ${SCROSYNC_REGISTRATION_MODE:OPEN}
-  invite-codes: ${SCROSYNC_INVITE_CODES:}
+  # Sign in with Google or Apple. Public client ids; empty turns the button off.
+  google:
+    client-id: ${SCROSYNC_GOOGLE_CLIENT_ID:}
+  apple:
+    client-id: ${SCROSYNC_APPLE_CLIENT_ID:}
   auth-rate-limit-per-minute: ${SCROSYNC_AUTH_RATE_LIMIT_PER_MINUTE:30}
   # Load balancers or CDNs with public addresses in front of this server: ranges separated by spaces.
   trusted-proxies: ${SCROSYNC_TRUSTED_PROXIES:}

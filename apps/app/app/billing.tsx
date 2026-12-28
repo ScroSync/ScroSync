@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import type { BillingStatus } from '@scrosync/core';
 import { Badge, Button, Card, Loading, Row, Screen, Txt } from '@/components/ui';
 import { BillingIap } from '@/components/BillingIap';
+import { LegalLinks } from '@/components/LegalLinks';
 import { LIFETIME_WARNING, PlanCard } from '@/components/BillingPlanCard';
 import {
   checkoutResult, fetchBillingStatus, formatDate, manageStoreUrl, openCustomerPortal, openUrl, planLabel, renews, startCheckout,
@@ -296,6 +297,7 @@ export default function Billing() {
           and refunded by Apple / Google under their policies. Self-hosted ScroSync is free forever.
         </Txt>
       </Card>
+      <LegalLinks />
     </Screen>
   );
 }

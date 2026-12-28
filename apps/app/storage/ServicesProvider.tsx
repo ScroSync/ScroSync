@@ -14,6 +14,8 @@ import { createSyncQueue } from './syncQueue';
 
 interface AppServices extends Services {
   signedIn: boolean;
+  /** The account was made by the last sign-in. */
+  created: boolean;
   signIn: (server: string, credentials: Credentials) => Promise<void>;
   signOut: () => Promise<void>;
   sync: () => Promise<void>;
@@ -57,6 +59,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   const [services, setServices] = useState<Services | null>(null);
   const [openError, setOpenError] = useState<unknown>(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [created, setCreated] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [lastError, setLastError] = useState<AppServices['lastError']>(null);
   const queue = useRef<ReturnType<typeof createSyncQueue> | null>(null);
@@ -123,6 +126,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   const value: AppServices = {
     ...services,
     signedIn,
+    created,
     syncing,
     lastError,
     sync,
@@ -130,7 +134,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
       const s = await openSession(() => setSignedIn(false), server);
       setLastError(null);
       setServices(s); // also when signing in fails: the earlier services no longer work
-      await signInTo(s, credentials);
+      setCreated(await signInTo(s, credentials));
       setSignedIn(true);
     },
     signOut: async () => {

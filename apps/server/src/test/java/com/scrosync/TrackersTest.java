@@ -63,8 +63,9 @@ class TrackersTest extends ApiTest {
     void simklPinFlowPushesHistory() throws Exception {
         String access = accessToken();
         watched(access, "movie:tmdb:603");
-        UpstreamStub.route("GET /simkl/oauth/pin", "{\"user_code\":\"PIN42\",\"verification_url\":\"https://simkl.com/pin\"}");
-        UpstreamStub.route("GET /simkl/oauth/pin/PIN42", "{\"result\":\"OK\",\"access_token\":\"simkl-token\"}");
+        UpstreamStub.route("POST /simkl/oauth2/device", """
+                {"device_code":"dev-42","user_code":"BDWP-HQPK","verification_uri":"https://simkl.com/pin","expires_in":900,"interval":5}""");
+        UpstreamStub.route("POST /simkl/oauth2/token", "!400 {\"error\":\"authorization_pending\"}");
         UpstreamStub.route("POST /simkl/sync/history", "{}");
         UpstreamStub.route("GET /simkl/sync/activities", "{\"all\":\"2026-12-01T00:00:00Z\"}");
         UpstreamStub.route("GET /simkl/sync/all-items", """
@@ -73,12 +74,20 @@ class TrackersTest extends ApiTest {
         UpstreamStub.route("GET /simkl/sync/playback/episodes", """
                 [{"progress":35.0,"paused_at":"2026-11-06T10:00:00Z","show":{"title":"Game of Thrones","ids":{"tmdb":1399}},
                   "episode":{"season":1,"number":2}}]""");
-        assertThat(call("POST", "/api/v1/integrations/trackers/SIMKL/start", access, null).body().get("deviceCode").asString()).isEqualTo("PIN42");
-        String id = call("POST", "/api/v1/integrations/trackers/SIMKL/complete", access, Map.of("deviceCode", "PIN42")).body().get("id").asString();
+        var start = call("POST", "/api/v1/integrations/trackers/SIMKL/start", access, null).body();
+        assertThat(start.get("userCode").asString()).isEqualTo("BDWP-HQPK");
+        assertThat(UpstreamStub.sent("POST", "/simkl/oauth2/device").getLast().body()).contains("client_id=simkl-client").contains("media%3Awrite");
+        assertThat(call("POST", "/api/v1/integrations/trackers/SIMKL/complete", access, Map.of("deviceCode", "dev-42")).status()).isEqualTo(202);
+        // Expires at once, so the sync below has to renew it first.
+        UpstreamStub.ROUTES.put("POST /simkl/oauth2/token", (query, body) -> body.contains("grant_type=refresh_token")
+                ? "{\"access_token\":\"simkl-renewed\",\"refresh_token\":\"simkl-refresh\",\"expires_in\":604800}"
+                : "{\"access_token\":\"simkl-token\",\"refresh_token\":\"simkl-refresh\",\"expires_in\":1}");
+        String id = call("POST", "/api/v1/integrations/trackers/SIMKL/complete", access, Map.of("deviceCode", "dev-42")).body().get("id").asString();
         var simklReport = call("POST", "/api/v1/integrations/servers/" + id + "/sync", access, null);
         assertThat(simklReport.body().get("imported").asInt()).isEqualTo(2);
         assertThat(simklReport.body().get("exported").asInt()).isEqualTo(1);
         assertThat(UpstreamStub.sent("POST", "/simkl/sync/history").getLast().body()).contains("\"tmdb\":603");
+        assertThat(UpstreamStub.sent("POST", "/simkl/sync/history").getLast().headers().getFirst("Authorization")).isEqualTo("Bearer simkl-renewed");
         assertThat(state(access, "show:tmdb:1399:s1:e1").get("status").asString()).isEqualTo("completed");
         assertThat(state(access, "show:tmdb:1399:s1:e2").get("status").asString()).isEqualTo("in_progress");
     }
@@ -319,7 +328,7 @@ class TrackersTest extends ApiTest {
     @Test
     void simklPlaysSurviveAFailedImportAndABadId() throws Exception {
         String access = accessToken();
-        UpstreamStub.route("GET /simkl/oauth/pin/P2", "{\"result\":\"OK\",\"access_token\":\"simkl-token\"}");
+        UpstreamStub.route("POST /simkl/oauth2/token", "{\"access_token\":\"simkl-token\"}");
         UpstreamStub.route("GET /simkl/sync/activities", "{\"all\":\"2026-12-02T00:00:00Z\"}");
         UpstreamStub.route("GET /simkl/sync/playback/episodes", "[]");
         UpstreamStub.route("GET /simkl/sync/all-items", """

@@ -248,3 +248,14 @@ it('refuses to sync when the stored session belongs to another account than the 
   expect(server.account(B.email).rows).toEqual([]);
   expect(await titles(background)).toEqual(['movie:tmdb:1', 'movie:tmdb:5']);
 });
+
+it('keeps the library when its owner comes back with Google instead of the password', async () => {
+  await signedInAsA();
+  expireA();
+  server.expired.delete(A.email);
+  const back = await openSession(signedOut);
+  await signInTo(back, { social: { provider: 'GOOGLE', idToken: A.email, nonce: 'n' } });
+  expect(await titles(back)).toEqual(['movie:tmdb:1']);
+  expect(await back.store.getMeta('account')).toBe(A.email);
+  expect(device.asked).toEqual([]);
+});

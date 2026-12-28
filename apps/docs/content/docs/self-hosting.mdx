@@ -30,7 +30,7 @@ Open `https://scrosync.example.com` and create your account. Caddy gets the HTTP
 `localhost` it uses its own certificate, which your browser warns about once.
 
 After your account exists, you can close sign-up: set `SCROSYNC_REGISTRATION_MODE=CLOSED` in `.env` and run
-`docker compose up -d` again. `INVITE` with `SCROSYNC_INVITE_CODES` lets in people who have a code.
+`docker compose up -d` again.
 
 Titles and artwork need no API key. Each user can add a free TMDB token in Settings for posters, search and better
 matching.
@@ -301,6 +301,20 @@ keeps `SCROSYNC_ROLE=ALL` and needs no proxy path split.
 If you already run this setup without `SCROSYNC_EMAIL_PEPPER`, do not add one now, and keep key `1` in
 `SCROSYNC_MASTER_KEYS`: a new pepper changes the lookup hash, and nobody could sign in.
 
+## Sign in with Google and Apple
+
+Both are off until you set a client id. They need `SCROSYNC_APP_URL`, HTTPS and the same return address:
+`https://<your API>/api/v1/auth/callback`. ScroSync needs no client secret.
+
+- **Google:** in Google Cloud, open *Google Auth Platform*, create a client of type *Web application* and add the return
+  address under *Authorized redirect URIs*. Put the client id in `SCROSYNC_GOOGLE_CLIENT_ID`, and publish the app under
+  *Audience*, or only your test users can sign in.
+- **Apple:** needs a paid Apple Developer account. Create a *Services ID* with *Sign in with Apple*, and add your domain
+  and the return address. Put the Services ID in `SCROSYNC_APPLE_CLIENT_ID`.
+
+The first sign-in makes an account without a password. If an account with that email already has a password, ScroSync asks
+for it once, because it never checked who owns that email. *Forgot password?* adds a password to any account.
+
 ## Environment reference
 
 | Variable | Used by | Notes |
@@ -319,8 +333,9 @@ If you already run this setup without `SCROSYNC_EMAIL_PEPPER`, do not add one no
 | `SCROSYNC_JWT_KEY` | API | Optional RSA private key PEM for stable JWT sessions / multiple instances |
 | `SCROSYNC_JWT_KEY_B64` | API | Base64 of the same PEM; easier for env files/secret managers |
 | `SCROSYNC_ROLE` | API | `ALL` (default), `CORE` or `WORKER` for split deployment |
-| `SCROSYNC_REGISTRATION_MODE` | API | `OPEN` (default), `INVITE` or `CLOSED` |
-| `SCROSYNC_INVITE_CODES` | API | Comma-separated codes required when mode is `INVITE` |
+| `SCROSYNC_REGISTRATION_MODE` | API | `OPEN` (default) or `CLOSED` |
+| `SCROSYNC_GOOGLE_CLIENT_ID` | API | Turns on *Continue with Google*, see [below](#sign-in-with-google-and-apple) |
+| `SCROSYNC_APPLE_CLIENT_ID` | API | Turns on *Continue with Apple*, see [below](#sign-in-with-google-and-apple) |
 | `SCROSYNC_AUTH_RATE_LIMIT_PER_MINUTE` | API | Limit per address per minute for sign-in, sign-up, password reset and account deletion (default `30`, `0` disables) |
 | `SCROSYNC_CORS_ALLOWED_ORIGINS` | API | Comma-separated extra browser origins |
 | `SCROSYNC_APP_URL` | API | Public address of the app. Password reset links and checkout returns point here |
@@ -342,4 +357,5 @@ If you already run this setup without `SCROSYNC_EMAIL_PEPPER`, do not add one no
 | `SCROSYNC_HOSTED` | API | `true` turns on billing and the 7-day trial. Leave it unset on your own server |
 | `EXPO_PUBLIC_SERVER_URL` | Expo web build | API URL when web and API use different origins |
 | `EXPO_PUBLIC_SOURCE_URL` | Expo builds | *Source code* link in Settings. If you run changed code for other people, the AGPL asks you to point it at your source |
+| `EXPO_PUBLIC_LEGAL_URL` | Expo builds | Site with `/privacy` and `/terms`, linked in Settings and next to the plans (default `https://scrosync.com`). Point it at your own pages if you publish the app or run a server for other people |
 | `EXPO_PUBLIC_EXTENSION_ID` / `EXPO_PUBLIC_EXTENSION_URL` | Expo web build | The published Chrome extension's id and store page, see [Streaming services](/docs/svod) |
