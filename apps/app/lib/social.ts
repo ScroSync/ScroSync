@@ -45,7 +45,7 @@ export function readAnswer(address: string, asked: Question | null): SocialProof
   const answer = new URLSearchParams(address.slice(address.indexOf('#') + 1));
   if (!asked || answer.get('state') !== asked.state) return undefined;
   const idToken = answer.get('id_token');
-  return idToken ? { provider: asked.provider, idToken, nonce: asked.nonce } : null;
+  return idToken ? { provider: asked.provider, idToken, nonce: asked.nonce, code: answer.get('code') ?? undefined } : null;
 }
 
 /** Web: the answer this page was opened with. Read before the router starts, so the token leaves the address bar at once. */

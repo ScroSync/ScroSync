@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/v1/account")
@@ -34,21 +35,25 @@ class AccountController {
 
     record PrivacyChange(@NotNull @Pattern(regexp = "HYBRID|E2EE") String privacyMode, @Size(min = 16, max = 64) byte[] e2eeSalt) {}
 
-    /** Either the password, or a fresh Google or Apple sign-in. */
-    record DeleteAccount(@Size(max = 128) String password, String provider, @Size(max = 4096) String idToken, @Size(max = 128) String nonce) {}
+    /** Either the password, or a fresh Google or Apple sign-in. code is what Apple sends along to revoke that sign-in. */
+    record DeleteAccount(@Size(max = 128) String password, String provider, @Size(max = 4096) String idToken,
+                         @Size(max = 128) String nonce, @Size(max = 512) String code) {}
 
     private final JdbcClient db;
     private final SyncService sync;
     private final AuthService auth;
     private final UserDataKeyService dataKeys;
     private final SocialSignIn socials;
+    private final AppleRevocation apple;
 
-    AccountController(JdbcClient db, SyncService sync, AuthService auth, UserDataKeyService dataKeys, SocialSignIn socials) {
+    AccountController(JdbcClient db, SyncService sync, AuthService auth, UserDataKeyService dataKeys, SocialSignIn socials,
+                      AppleRevocation apple) {
         this.db = db;
         this.sync = sync;
         this.auth = auth;
         this.dataKeys = dataKeys;
         this.socials = socials;
+        this.apple = apple;
     }
 
     @GetMapping
@@ -71,8 +76,14 @@ class AccountController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DeleteAccount body) {
         UUID userId = UUID.fromString(jwt.getSubject());
-        if (body.provider() == null) auth.deleteAccount(userId, body.password());
-        else auth.deleteAccount(userId, socials.verify(body.provider(), body.idToken(), body.nonce()));
+        if (body.provider() == null) {
+            auth.deleteAccount(userId, body.password());
+            return;
+        }
+        auth.deleteAccount(userId, socials.verify(body.provider(), body.idToken(), body.nonce()));
+        if (body.provider().equals("APPLE")) {
+            apple.revoke(body.code(), ServletUriComponentsBuilder.fromCurrentContextPath().path("/api/v1/auth/callback").toUriString());
+        }
     }
 
     @PutMapping("/privacy")

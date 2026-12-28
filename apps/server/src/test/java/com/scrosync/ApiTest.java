@@ -75,6 +75,10 @@ abstract class ApiTest {
         registry.add("scrosync.google.keys-url", () -> UpstreamStub.baseUrl() + "/google/keys");
         registry.add("scrosync.apple.client-id", () -> "apple-client");
         registry.add("scrosync.apple.keys-url", () -> UpstreamStub.baseUrl() + "/apple/keys");
+        registry.add("scrosync.apple.url", () -> UpstreamStub.baseUrl() + "/apple");
+        registry.add("scrosync.apple.team-id", () -> "apple-team");
+        registry.add("scrosync.apple.key-id", () -> "apple-key");
+        registry.add("scrosync.apple.key-base64", AppleKey::file);
         registry.add("scrosync.hosted", () -> "true");
         registry.add("scrosync.app-url", () -> "http://localhost:8080");
         registry.add("scrosync.billing.trial-days", () -> "7");

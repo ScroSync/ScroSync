@@ -58,9 +58,9 @@ export default function Settings() {
     await s.signOut();
     router.replace('/login');
   };
-  // Without a password, a fresh sign-in at Google or Apple proves who asks.
+  // Without a password, a fresh sign-in at Google or Apple proves who asks. Apple first: only that lets the server revoke it there.
   const signIn = account?.signIn ?? ['PASSWORD'];
-  const deleteWith = signIn.includes('PASSWORD') ? null : (['GOOGLE', 'APPLE'] as const).find((p) => signIn.includes(p));
+  const deleteWith = signIn.includes('PASSWORD') ? null : (['APPLE', 'GOOGLE'] as const).find((p) => signIn.includes(p));
   useEffect(() => {
     const back = takeReturn('delete'); // web: confirmed before the page left for the provider
     if (back) void run(() => (back.proof ? deleteAccount(back.proof) : Promise.reject(new Error(NOT_COMPLETED))));
@@ -285,6 +285,9 @@ export default function Settings() {
         ) : (
           <Field icon="key-round" label="Password (to delete account)" value={deletePass} onChangeText={setDeletePass} secureTextEntry autoCapitalize="none" />
         )}
+        {!deleteWith && signIn.includes('APPLE') ? (
+          <Txt variant="sub" tone="muted">Afterwards, remove ScroSync under Sign in with Apple in your Apple Account settings.</Txt>
+        ) : null}
         <Button
           kind="danger"
           label="Delete account"

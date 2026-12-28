@@ -24,12 +24,15 @@ it('asks Google, and takes only the answer to its own question', async () => {
   expect(await askProvider('GOOGLE', 'client', SERVER, 'signIn')).toBeNull();
 });
 
-it('writes the address the way Apple accepts it', async () => {
+it('asks Apple the way it accepts, and passes its one-time code on', async () => {
   let url = '';
   device.authPage = (u) => ((url = u), null);
   await askProvider('APPLE', 'client', SERVER, 'signIn');
   expect(url).toContain('response_type=code%20id_token&');
   expect(url).not.toContain('+');
+
+  device.authPage = (u) => `scrosync://login#id_token=a.b.c&code=c%2F1&state=${new URL(u).searchParams.get('state')}`;
+  expect(await askProvider('APPLE', 'client', SERVER, 'delete')).toMatchObject({ idToken: 'a.b.c', code: 'c/1' }); // the server revokes with it
 });
 
 it('ignores an answer nobody asked for', () => {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -11,18 +12,23 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.interfaces.ECPublicKey;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -93,6 +99,58 @@ class SocialSignInTest extends ApiTest {
         assertThat(social("GOOGLE", token("GOOGLE", subject, email)).status()).isEqualTo(201);
     }
 
+    /** The App Store asks for this: https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple */
+    @Test
+    void deletingAnAccountRevokesTheSignInAtApple() throws Exception {
+        UpstreamStub.route("POST /apple/auth/token", "{\"access_token\":\"a\",\"refresh_token\":\"apple-refresh\"}");
+        UpstreamStub.route("POST /apple/auth/revoke", "");
+        UpstreamStub.REQUESTS.clear();
+        assertThat(deleteThroughApple("one-time-code")).isEqualTo(204);
+
+        var exchange = form(UpstreamStub.sent("POST", "/apple/auth/token").getFirst().body());
+        assertThat(exchange).containsEntry("grant_type", "authorization_code").containsEntry("code", "one-time-code")
+                .containsEntry("client_id", "apple-client").containsEntry("redirect_uri", "http://localhost:" + port + "/api/v1/auth/callback");
+        var revoked = form(UpstreamStub.sent("POST", "/apple/auth/revoke").getFirst().body());
+        assertThat(revoked).containsEntry("token", "apple-refresh").containsEntry("token_type_hint", "refresh_token").containsEntry("client_id", "apple-client");
+
+        var secret = SignedJWT.parse(revoked.get("client_secret"));
+        assertThat(secret.verify(new ECDSAVerifier((ECPublicKey) AppleKey.PAIR.getPublic()))).isTrue();
+        assertThat(secret.getHeader().getKeyID()).isEqualTo("apple-key");
+        assertThat(secret.getJWTClaimsSet().getIssuer()).isEqualTo("apple-team");
+        assertThat(secret.getJWTClaimsSet().getSubject()).isEqualTo("apple-client");
+        assertThat(secret.getJWTClaimsSet().getAudience()).containsExactly("https://appleid.apple.com");
+        assertThat(secret.getJWTClaimsSet().getExpirationTime()).isAfter(new Date());
+    }
+
+    @Test
+    void anAccountIsDeletedEvenWhenAppleDoesNotRevoke() throws Exception {
+        UpstreamStub.REQUESTS.clear();
+        assertThat(deleteThroughApple(null)).isEqualTo(204); // an app from before the code was sent along
+        assertThat(UpstreamStub.sent("POST", "/apple/auth/token")).isEmpty();
+
+        UpstreamStub.route("POST /apple/auth/token", "!400 {\"error\":\"invalid_grant\"}");
+        assertThat(deleteThroughApple("used-code")).isEqualTo(204);
+        UpstreamStub.route("POST /apple/auth/token", "");
+        assertThat(deleteThroughApple("one-time-code")).isEqualTo(204);
+    }
+
+    /** Signs up, deletes the account with a second sign-in and checks that it is gone. */
+    private int deleteThroughApple(String code) throws Exception {
+        String subject = UUID.randomUUID().toString(), token = token("APPLE", subject, email());
+        var first = social("APPLE", token);
+        var body = new HashMap<>(Map.of("provider", "APPLE", "idToken", token, "nonce", NONCE));
+        if (code != null) body.put("code", code);
+        int status = call("DELETE", "/api/v1/account", first.body().get("accessToken").asString(), body).status();
+        assertThat(db.sql("SELECT count(*) FROM users WHERE id = :id").param("id", UUID.fromString(first.body().get("userId").asString()))
+                .query(Integer.class).single()).isZero();
+        return status;
+    }
+
+    private static Map<String, String> form(String body) {
+        return Arrays.stream(body.split("&")).map(p -> p.split("=", 2))
+                .collect(Collectors.toMap(p -> p[0], p -> URLDecoder.decode(p[1], StandardCharsets.UTF_8)));
+    }
+
     /** Whoever registered the email first may not be its owner, so nothing is linked without the password. */
     @Test
     void anAccountWithAPasswordIsLinkedOnlyWithThatPassword() throws Exception {
@@ -133,6 +191,7 @@ class SocialSignInTest extends ApiTest {
     void theProvidersAnswerGoesToTheAppAndNowhereElse() throws Exception {
         assertThat(callback("id_token=a.b.c&state=s1.web")).isEqualTo("http://localhost:8080/login#id_token=a.b.c&state=s1.web");
         assertThat(callback("id_token=a.b.c&state=s1.native")).isEqualTo("scrosync://login#id_token=a.b.c&state=s1.native");
+        assertThat(callback("code=c%2F1&id_token=a.b.c&state=s1.native")).isEqualTo("scrosync://login#id_token=a.b.c&code=c%2F1&state=s1.native");
         assertThat(callback("error=access_denied&state=https%3A%2F%2Fevil.example%2F%23.web"))
                 .isEqualTo("http://localhost:8080/login#error=access_denied&state=https%3A%2F%2Fevil.example%2F%23.web");
     }
