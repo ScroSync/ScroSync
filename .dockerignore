@@ -17,3 +17,5 @@ apps/extension/safari
 apps/server/*
 !apps/server/package.json
 apps/web/out
+apps/docs/out
+deploy/site

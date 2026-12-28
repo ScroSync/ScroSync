@@ -75,7 +75,8 @@ export function SiteFooter() {
         <img src="/tmdb-logo.png" alt="TMDB" width={154} height={20} loading="lazy" className="mt-10" />
         <p className="mt-4 max-w-[92ch] text-sm leading-6 text-muted">
           Screenshots show a sample library. ScroSync is not affiliated with the services, apps and trackers named on this site. Their names belong to their
-          owners. This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. TV data from TVmaze and
+          owners. This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. ScroSync uses
+          Trakt but is not endorsed or certified by Trakt. TV data from TVmaze and
           summaries from Wikipedia are licensed under CC BY-SA 4.0.
         </p>
       </div>

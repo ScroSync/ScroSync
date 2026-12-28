@@ -64,12 +64,17 @@ abstract class ApiTest {
         registry.add("scrosync.stremio.cinemeta-url", () -> UpstreamStub.baseUrl() + "/cinemeta");
         registry.add("scrosync.plex.tv-url", () -> UpstreamStub.baseUrl() + "/plextv");
         registry.add("scrosync.trakt.url", () -> UpstreamStub.baseUrl() + "/trakt");
+        registry.add("scrosync.trakt.auth-url", () -> UpstreamStub.baseUrl() + "/trakt");
         registry.add("scrosync.trakt.client-id", () -> "trakt-client");
         registry.add("scrosync.trakt.client-secret", () -> "trakt-secret");
         registry.add("scrosync.simkl.url", () -> UpstreamStub.baseUrl() + "/simkl");
         registry.add("scrosync.simkl.client-id", () -> "simkl-client");
         registry.add("scrosync.anilist.url", () -> UpstreamStub.baseUrl() + "/anilist");
         registry.add("scrosync.anilist.client-id", () -> "anilist-client");
+        registry.add("scrosync.google.client-id", () -> "google-client");
+        registry.add("scrosync.google.keys-url", () -> UpstreamStub.baseUrl() + "/google/keys");
+        registry.add("scrosync.apple.client-id", () -> "apple-client");
+        registry.add("scrosync.apple.keys-url", () -> UpstreamStub.baseUrl() + "/apple/keys");
         registry.add("scrosync.hosted", () -> "true");
         registry.add("scrosync.app-url", () -> "http://localhost:8080");
         registry.add("scrosync.billing.trial-days", () -> "7");

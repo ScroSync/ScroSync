@@ -54,7 +54,7 @@ export async function generateMetadata(props: PageProps<'/docs/[[...slug]]'>): P
   if (!page) notFound();
 
   return {
-    title: page.data.title,
+    title: params.slug ? page.data.title : { absolute: page.data.title }, // the start page is already named after the site
     description: page.data.description,
     openGraph: {
       images: getPageImageUrl(page).url,

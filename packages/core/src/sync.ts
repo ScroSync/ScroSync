@@ -24,7 +24,14 @@ const BATCH = 100;
 const EPOCH = '1970-01-01T00:00:00Z';
 const E2EE_LIST_PREFIX = 'e2ee:';
 
-const AccountSchema = z.object({ id: z.string(), email: z.string(), privacyMode: z.enum(['HYBRID', 'E2EE']), e2eeSalt: z.string().nullish() });
+const AccountSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  privacyMode: z.enum(['HYBRID', 'E2EE']),
+  e2eeSalt: z.string().nullish(),
+  /** PASSWORD, GOOGLE, APPLE. Missing on a server that knows only passwords. */
+  signIn: z.array(z.string()).optional(),
+});
 export type Account = z.infer<typeof AccountSchema>;
 
 const SealedSchema = z.object({ sealed: z.string().nullish() });

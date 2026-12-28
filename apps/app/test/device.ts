@@ -15,6 +15,8 @@ export const device = {
   /** What the share sheet read from each shared file. */
   shared: [] as (string | Uint8Array | undefined)[],
   cookiesCleared: 0,
+  /** Stands in for the provider's sign-in page: gets its address, returns the address it ends on, or null when closed. */
+  authPage: (_url: string): string | null => null,
   /** Every question asked, and the answer the user gives. */
   asked: [] as string[],
   answer: true,
@@ -71,6 +73,12 @@ export class File {
 export const shareAsync = async (uri: string) => void device.shared.push(device.files.get(uri));
 export const getDocumentAsync = async () => ({ canceled: true });
 
+// expo-web-browser
+export async function openAuthSessionAsync(url: string) {
+  const end = device.authPage(url);
+  return end ? { type: 'success', url: end } : { type: 'cancel' };
+}
+
 // @preeternal/react-native-cookie-manager
 export default {
   clearAll: async () => void device.cookiesCleared++,
@@ -110,6 +118,8 @@ export function fakeServer() {
   const answer = (method: string, url: URL, body: Json, token: string): Response => {
     const path = url.pathname;
     if (path === '/api/v1/auth/login' || path === '/api/v1/auth/register') return session(body.email.toLowerCase());
+    // The fake token is the email itself.
+    if (path === '/api/v1/auth/social') return session(body.idToken);
     if (path === '/api/v1/auth/logout') return new Response(null, { status: 204 });
     if (path === '/api/v1/auth/refresh') {
       const email = String(body.refreshToken ?? '').slice(2);

@@ -17,6 +17,15 @@ export interface ApiOptions {
   onSignedOut?: () => void;
 }
 
+export type SocialProvider = 'GOOGLE' | 'APPLE';
+
+/** A signed answer of Google or Apple, with the secret that only the app that asked for it knows. */
+export interface SocialProof {
+  provider: SocialProvider;
+  idToken: string;
+  nonce: string;
+}
+
 interface Session {
   userId: string;
   accessToken: string;
@@ -49,15 +58,32 @@ export class ApiClient {
     if (!this.opts.web) await this.opts.saveRefreshToken?.(s.refreshToken ?? null);
   }
 
-  async signIn(email: string, password: string, register = false, inviteCode?: string): Promise<void> {
-    const res = await this.http(`${this.opts.baseUrl}/api/v1/auth/${register ? 'register' : 'login'}`, {
+  signIn(email: string, password: string, register = false): Promise<boolean> {
+    return this.open(register ? 'register' : 'login', { email, password });
+  }
+
+  /** The password is needed once, to connect Google or Apple to an account that has one (LINK_NEEDS_PASSWORD). */
+  signInSocial(proof: SocialProof, password?: string): Promise<boolean> {
+    return this.open('social', { ...proof, password });
+  }
+
+  /** True when the server made a new account. */
+  private async open(path: 'login' | 'register' | 'social', body: unknown): Promise<boolean> {
+    const res = await this.http(`${this.opts.baseUrl}/api/v1/auth/${path}`, {
       method: 'POST',
       headers: this.headers(true),
       credentials: 'include',
-      body: JSON.stringify(inviteCode ? { email, password, inviteCode } : { email, password }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) throw new ApiError(res.status, await errorCode(res));
     await this.accept(res);
+    return res.status === 201;
+  }
+
+  /** Public client id of each provider this server offers. Empty on a server from before there were any. */
+  async socialClientIds(): Promise<Partial<Record<SocialProvider, string>>> {
+    const res = await this.http(`${this.opts.baseUrl}/api/v1/auth/methods`, { headers: this.headers(false) });
+    return res.ok ? ((await res.json()) as Partial<Record<SocialProvider, string>>) : {};
   }
 
   /** Emails a reset link when the account exists. The server answers the same either way. */
