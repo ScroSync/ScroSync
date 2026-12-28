@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Linking, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { rematch } from '@scrosync/resolver';
-import { ApiError, type Account, type SocialProof, type SocialProvider } from '@scrosync/core';
+import { ApiError, type Account, type SocialProof } from '@scrosync/core';
 import { LegalLinks } from '@/components/LegalLinks';
 import { Button, Card, Field, Icon, Loading, Row, Screen, Section, Segmented, Txt, useTheme } from '@/components/ui';
 import { fetchBillingStatus } from '@/lib/billing';
@@ -59,7 +59,8 @@ export default function Settings() {
     router.replace('/login');
   };
   // Without a password, a fresh sign-in at Google or Apple proves who asks.
-  const deleteWith = account?.signIn && !account.signIn.includes('PASSWORD') ? (account.signIn[0] as SocialProvider) : null;
+  const signIn = account?.signIn ?? ['PASSWORD'];
+  const deleteWith = signIn.includes('PASSWORD') ? null : (['GOOGLE', 'APPLE'] as const).find((p) => signIn.includes(p));
   useEffect(() => {
     const back = takeReturn('delete'); // web: confirmed before the page left for the provider
     if (back) void run(() => (back.proof ? deleteAccount(back.proof) : Promise.reject(new Error(NOT_COMPLETED))));
