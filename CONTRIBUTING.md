@@ -114,5 +114,5 @@ five values, because the trial, docs and legal pages would lead nowhere.
 
 ## Licence
 
-By contributing you agree that your contribution is licensed under the [GNU AGPL v3](LICENSE) and under the terms of
-the [CLA](CLA.md).
+By contributing you agree that your contribution is licensed under the [GNU AGPL v3](LICENSE) with the
+[app store exception](APP_STORE_EXCEPTION.md), and under the terms of the [CLA](CLA.md).
