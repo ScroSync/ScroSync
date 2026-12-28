@@ -304,13 +304,15 @@ If you already run this setup without `SCROSYNC_EMAIL_PEPPER`, do not add one no
 ## Sign in with Google and Apple
 
 Both are off until you set a client id. They need `SCROSYNC_APP_URL`, HTTPS and the same return address:
-`https://<your API>/api/v1/auth/callback`. ScroSync needs no client secret.
+`https://<your API>/api/v1/auth/callback`. Signing in needs no client secret.
 
 - **Google:** in Google Cloud, open *Google Auth Platform*, create a client of type *Web application* and add the return
   address under *Authorized redirect URIs*. Put the client id in `SCROSYNC_GOOGLE_CLIENT_ID`, and publish the app under
   *Audience*, or only your test users can sign in.
 - **Apple:** needs a paid Apple Developer account. Create a *Services ID* with *Sign in with Apple*, and add your domain
-  and the return address. Put the Services ID in `SCROSYNC_APPLE_CLIENT_ID`.
+  and the return address. Put the Services ID in `SCROSYNC_APPLE_CLIENT_ID`. To revoke the sign-in at Apple when somebody
+  deletes their account, also create a key for *Sign in with Apple* and set `SCROSYNC_APPLE_TEAM_ID`,
+  `SCROSYNC_APPLE_KEY_ID` and `SCROSYNC_APPLE_KEY_B64` (`base64 < AuthKey_XXXXXXXXXX.p8 | tr -d '\n'`).
 
 The first sign-in makes an account without a password. If an account with that email already has a password, ScroSync asks
 for it once, because it never checked who owns that email. *Forgot password?* adds a password to any account.
@@ -336,6 +338,7 @@ for it once, because it never checked who owns that email. *Forgot password?* ad
 | `SCROSYNC_REGISTRATION_MODE` | API | `OPEN` (default) or `CLOSED` |
 | `SCROSYNC_GOOGLE_CLIENT_ID` | API | Turns on *Continue with Google*, see [below](#sign-in-with-google-and-apple) |
 | `SCROSYNC_APPLE_CLIENT_ID` | API | Turns on *Continue with Apple*, see [below](#sign-in-with-google-and-apple) |
+| `SCROSYNC_APPLE_TEAM_ID` / `_KEY_ID` / `_KEY_B64` | API | Optional key that revokes the sign-in at Apple when an account is deleted |
 | `SCROSYNC_AUTH_RATE_LIMIT_PER_MINUTE` | API | Limit per address per minute for sign-in, sign-up, password reset and account deletion (default `30`, `0` disables) |
 | `SCROSYNC_CORS_ALLOWED_ORIGINS` | API | Comma-separated extra browser origins |
 | `SCROSYNC_APP_URL` | API | Public address of the app. Password reset links and checkout returns point here |

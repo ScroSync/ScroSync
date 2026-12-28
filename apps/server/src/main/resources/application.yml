@@ -102,6 +102,10 @@ scrosync:
     client-id: ${SCROSYNC_GOOGLE_CLIENT_ID:}
   apple:
     client-id: ${SCROSYNC_APPLE_CLIENT_ID:}
+    # A "Sign in with Apple" key, only used to revoke the sign-in of a deleted account.
+    team-id: ${SCROSYNC_APPLE_TEAM_ID:}
+    key-id: ${SCROSYNC_APPLE_KEY_ID:}
+    key-base64: ${SCROSYNC_APPLE_KEY_B64:}
   auth-rate-limit-per-minute: ${SCROSYNC_AUTH_RATE_LIMIT_PER_MINUTE:30}
   # Load balancers or CDNs with public addresses in front of this server: ranges separated by spaces.
   trusted-proxies: ${SCROSYNC_TRUSTED_PROXIES:}

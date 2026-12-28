@@ -24,6 +24,8 @@ export interface SocialProof {
   provider: SocialProvider;
   idToken: string;
   nonce: string;
+  /** Apple only: lets the server revoke this sign-in when it deletes the account. */
+  code?: string;
 }
 
 interface Session {

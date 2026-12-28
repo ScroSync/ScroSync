@@ -95,14 +95,16 @@ class AuthController {
      */
     @PostMapping(value = "/callback", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     ResponseEntity<Void> callback(@RequestParam(name = "id_token", required = false) String idToken,
+                                  @RequestParam(defaultValue = "") String code,
                                   @RequestParam(defaultValue = "") String state,
                                   @RequestParam(defaultValue = "cancelled") String error) {
         if (appUrl.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "SIGN_IN_METHOD_UNAVAILABLE");
-        if (state.length() > 200 || error.length() > 200 || (idToken != null && idToken.length() > 4096)) {
+        if (state.length() > 200 || error.length() > 200 || code.length() > 512 || (idToken != null && idToken.length() > 4096)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SOCIAL_TOKEN");
         }
         String app = state.endsWith(".native") ? NATIVE_LOGIN : appUrl + "/login";
         String answer = idToken != null ? "id_token=" + encode(idToken) : "error=" + encode(error);
+        if (!code.isEmpty()) answer += "&code=" + encode(code);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(app + "#" + answer + "&state=" + encode(state))).build();
     }
 
