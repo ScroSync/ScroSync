@@ -1,0 +1,9 @@
+{
+  "title": "Self-host",
+  "root": true,
+  "pages": [
+    "self-hosting",
+    "integrations",
+    "browser-extension"
+  ]
+}

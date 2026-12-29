@@ -6,7 +6,7 @@ const twMerge = extendTailwindMerge({
     theme: {
       color: [
         'bg', 'surface', 'surface-2', 'text', 'muted', 'border', 'accent', 'on-accent', 'on-danger', 'link', 'good',
-        'warn', 'danger', 'accent-soft', 'accent-soft-strong', 'accent-muted', 'good-soft', 'warn-soft', 'danger-soft', 'segment-active',
+        'warn', 'danger', 'accent-soft', 'accent-soft-strong', 'accent-muted', 'good-soft', 'warn-soft', 'danger-soft', 'track',
         'border-strong', 'tile-red', 'tile-blue', 'tile-green', 'tile-orange', 'tile-gray', 'tile-violet',
       ],
       text: ['large-title', 'title', 'hero', 'section', 'headline', 'body', 'sub', 'label', 'tab'],

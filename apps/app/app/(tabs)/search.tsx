@@ -174,7 +174,7 @@ export default function Search() {
   );
 
   return (
-    <Screen title="Search">
+    <Screen title="Search" glow={entries[0]?.posterPath ?? null}>
       <Field
         testID="search-input"
         label="Search shows, movies and people"
@@ -216,19 +216,18 @@ export default function Search() {
                   void s.store.setMeta('recentSearches', '[]');
                 }}
               />
-              <View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-2 px-5" keyboardShouldPersistTaps="handled">
                 {recent.map((item) => (
-                  <View key={item} className="flex-row items-center gap-3 px-1 py-2.5">
-                    <Icon name="history" size={20} color={t.muted} />
+                  <View key={item} className="h-9 max-w-[240px] flex-row items-center gap-2 rounded-pill border border-border-strong bg-surface-2 pl-3.5 pr-3">
                     <Pressable
                       onPress={() => {
                         setQ(item);
                         void run(item);
                       }}
                       accessibilityRole="button"
-                      className="flex-1 active:opacity-70"
+                      className="h-full shrink justify-center active:opacity-70"
                     >
-                      <Txt numberOfLines={1} className="text-[16px]">{item}</Txt>
+                      <Txt numberOfLines={1} weight={600} className="text-[14px]">{item}</Txt>
                     </Pressable>
                     <Pressable
                       onPress={() => {
@@ -238,20 +237,20 @@ export default function Search() {
                       accessibilityLabel={`Remove ${item}`}
                       hitSlop={8}
                     >
-                      <Icon name="x" size={18} color={t.muted} />
+                      <Icon name="x" size={16} color={t.muted} />
                     </Pressable>
                   </View>
                 ))}
-              </View>
+              </ScrollView>
             </>
           ) : null}
           <Section title="Your watchlist" action={entries.length > 0 ? 'All' : undefined} onAction={entries.length > 0 ? () => router.push('/library') : undefined} />
           {entries.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-3 px-5">
               {entries.map((e) => (
-                <Pressable key={e.key} onPress={() => router.push({ pathname: '/item/[key]', params: { key: e.key } })} accessibilityRole="button" accessibilityLabel={e.title} className="w-[84px] gap-1.5 active:opacity-80">
-                  <Poster size={84} path={e.posterPath} />
-                  <Txt variant="sub" weight={600} numberOfLines={1}>{e.title}</Txt>
+                <Pressable key={e.key} onPress={() => router.push({ pathname: '/item/[key]', params: { key: e.key } })} accessibilityRole="button" accessibilityLabel={e.title} className="w-[108px] gap-2 active:opacity-80">
+                  <Poster size={108} path={e.posterPath} />
+                  <Txt variant="sub" weight={700} numberOfLines={1}>{e.title}</Txt>
                 </Pressable>
               ))}
             </ScrollView>
@@ -268,9 +267,9 @@ export default function Search() {
                 {trending.map((r) => {
                   const key = keyOf(r);
                   return (
-                    <Pressable key={key} onPress={() => router.push({ pathname: '/item/[key]', params: { key } })} accessibilityRole="button" accessibilityLabel={r.title ?? r.name ?? key} className="w-[84px] gap-1.5 active:opacity-80">
-                      <Poster size={84} path={r.poster_path} />
-                      <Txt variant="sub" weight={600} numberOfLines={1}>{r.title ?? r.name}</Txt>
+                    <Pressable key={key} onPress={() => router.push({ pathname: '/item/[key]', params: { key } })} accessibilityRole="button" accessibilityLabel={r.title ?? r.name ?? key} className="w-[108px] gap-2 active:opacity-80">
+                      <Poster size={108} path={r.poster_path} />
+                      <Txt variant="sub" weight={700} numberOfLines={1}>{r.title ?? r.name}</Txt>
                     </Pressable>
                   );
                 })}

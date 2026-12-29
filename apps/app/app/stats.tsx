@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { PROVIDERS } from '@scrosync/adapters';
 import { RecapCard } from '@/components/stats/RecapCard';
-import { Card, Loading, Progress, Screen, Section, Segmented, Txt } from '@/components/ui';
+import { Card, Divider, Loading, Progress, Screen, Section, Segmented, Txt } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { playsByMonth, statsOf } from '@/lib/media';
 import { timeZone, today, useLibrary } from '@/storage/ServicesProvider';
@@ -29,14 +30,13 @@ export default function Stats() {
   const genres = Object.entries(stats.byGenre).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const genreTotal = Math.max(1, genres.reduce((sum, [, n]) => sum + n, 0));
   const numbers: [string, string][] = [
-    ['watched', `${Math.round(stats.minutes / 60)} h`],
     ['episodes', String(stats.episodes)],
     ['movies', String(stats.movies)],
     ['longest streak', `${stats.longestDailyStreak} days`],
   ];
 
   return (
-    <Screen back="You" title={year != null ? `${year} in review` : 'Stats'}>
+    <Screen glow={null} back="You" title={year != null ? `${year} in review` : 'Stats'}>
       <Segmented
         items={['All time', String(thisYear), String(thisYear - 1)]}
         value={yearIndex}
@@ -48,18 +48,21 @@ export default function Stats() {
       {year != null && stats.plays > 0 ? (
         <RecapCard year={year} stats={stats} />
       ) : (
-        <View className="gap-3">
-          {[numbers.slice(0, 2), numbers.slice(2)].map((pair, i) => (
-            <View key={i} className="flex-row gap-3">
-              {pair.map(([label, value]) => (
-                <Card key={label} className="flex-1 gap-0.5 p-4">
-                  <Txt variant="section" weight={800} className="text-[28px]">{value}</Txt>
-                  <Txt variant="sub" tone="muted">{label}</Txt>
-                </Card>
-              ))}
-            </View>
-          ))}
-        </View>
+        <Card className="gap-4">
+          <View className="flex-row items-baseline gap-3">
+            <Txt weight={800} className="text-[60px] leading-[66px]">{Math.round(stats.minutes / 60).toLocaleString()}</Txt>
+            <Txt tone="muted" weight={600} className="shrink text-[16px]">hours watched</Txt>
+          </View>
+          <Divider />
+          <View className="flex-row gap-3">
+            {numbers.map(([label, value]) => (
+              <View key={label} className="flex-1 gap-0.5">
+                <Txt variant="section">{value}</Txt>
+                <Txt variant="sub" tone="muted">{label}</Txt>
+              </View>
+            ))}
+          </View>
+        </Card>
       )}
 
       <Section title="Activity" />
@@ -98,7 +101,7 @@ export default function Stats() {
       {genres.length === 0 ? (
         <Txt tone="muted">Genres appear once metadata is fetched.</Txt>
       ) : (
-        <View className="gap-3">
+        <Card className="gap-3">
           {genres.map(([genre, n]) => {
             const pct = Math.round((n / genreTotal) * 100);
             return (
@@ -111,7 +114,7 @@ export default function Stats() {
               </View>
             );
           })}
-        </View>
+        </Card>
       )}
 
       <Section title="By source" />
@@ -120,7 +123,7 @@ export default function Stats() {
         {providers.map(([p, v]) => (
           <View key={p} className="gap-1.5">
             <View className="flex-row justify-between gap-3">
-              <Txt className="flex-1">{p}</Txt>
+              <Txt className="flex-1">{PROVIDERS[p]?.name ?? p}</Txt>
               <Txt variant="sub" tone="muted">{v.plays} plays · {Math.round(v.minutes / 60)} h</Txt>
             </View>
             <Progress pct={(v.plays / Math.max(1, stats.plays)) * 100} />

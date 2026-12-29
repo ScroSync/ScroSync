@@ -136,6 +136,25 @@ it('keeps the good copy when TMDB fails, here and on the server', async () => {
   expect(await run(refreshMetadata(s, 'movie:tmdb:9', 'movie', 9))).toMatchObject({ title: 'Poor copy' });
 });
 
+it('takes the wide picture from TMDB, or from TVmaze without a token', async () => {
+  tmdb = () => ({ title: 'Known', poster_path: '/p.jpg', backdrop_path: '/b.jpg' });
+  expect(await run(refreshMetadata(s, 'movie:tmdb:7', 'movie', 7))).toMatchObject({ backdropPath: '/b.jpg' });
+
+  device.keychain.delete('secret.tmdbToken');
+  wikidata = {
+    query: { search: [{ title: 'Q1' }] },
+    entities: { Q1: { claims: { P8600: [{ mainsnak: { datavalue: { value: '5' } } }] } } },
+  };
+  const others = server.intercept!;
+  const image = (type: string, url: string) => ({ type, resolutions: { original: { url } } });
+  let images: object[] = [];
+  server.intercept = (url, init) =>
+    url.startsWith('https://api.tvmaze.com/shows/5?') ? new Response(JSON.stringify({ id: 5, name: 'Show', _embedded: { episodes: [], images } })) : others(url, init);
+  expect((await run(refreshMetadata(s, 'show:tmdb:5', 'tv', 5)))!.backdropPath).toBeNull();
+  images = [image('poster', 'https://x.test/p.jpg'), image('background', 'https://x.test/b.jpg')];
+  expect(await run(refreshMetadata(s, 'show:tmdb:5', 'tv', 5))).toMatchObject({ backdropPath: 'https://x.test/b.jpg' });
+});
+
 it('shows a TVmaze summary as plain text', async () => {
   device.keychain.delete('secret.tmdbToken');
   wikidata = {

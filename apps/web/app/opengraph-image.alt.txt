@@ -1,1 +1,1 @@
-ScroSync: one watch history, every screen. The app home screen on a phone.
+ScroSync: one watch history, every screen. The home screen and a show page on two phones. iPhone, Android and web.

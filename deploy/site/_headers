@@ -7,6 +7,7 @@
 /app/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
+  X-Robots-Tag: noindex
 /app/_expo/static/*
   Cache-Control: public, max-age=31536000, immutable
 /app/assets/*
@@ -15,3 +16,19 @@
   Cache-Control: public, max-age=31536000, immutable
 /api/search
   Content-Type: application/json
+  X-Robots-Tag: noindex
+/tutorials/*
+  Cache-Control: public, max-age=86400
+# Page data of Next.js and the full-text copy of the docs stay out of search results. llms.txt may be found.
+/*.txt
+  X-Robots-Tag: noindex
+/llms.txt
+  ! X-Robots-Tag
+# The Markdown copies name the HTML page as the original.
+/docs.md
+  Link: <https://scrosync.com/docs>; rel="canonical"
+/docs/*.md
+  Link: <https://scrosync.com/docs/:splat>; rel="canonical"
+# Copies of the site on workers.dev.
+https://:version.:subdomain.workers.dev/*
+  X-Robots-Tag: noindex

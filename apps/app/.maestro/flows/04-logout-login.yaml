@@ -14,9 +14,10 @@ tags:
       text: "Sign out"
     direction: DOWN
 - tapOn: "Sign out"
+# Only shown with unsent changes. Selectors are regular expressions: an unescaped "?" also matches the button.
 - runFlow:
     when:
-      visible: "Sign out?"
+      visible: 'Sign out\?'
     commands:
       - tapOn: "Continue"
 - extendedWaitUntil:
@@ -27,30 +28,12 @@ tags:
     id: "login-email"
 - waitForAnimationToEnd
 - inputText: ${E2E_EMAIL}
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn: "ScroSync"
+- runFlow: ../shared/close-keyboard.yaml
 - tapOn:
     id: "login-password"
 - waitForAnimationToEnd
 - inputText: ${E2E_PASSWORD}
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn: "ScroSync"
+- runFlow: ../shared/close-keyboard.yaml
 - scrollUntilVisible:
     element:
       id: "login-submit"

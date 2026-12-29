@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
-import { router } from 'expo-router';
+import { router, Stack, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cn } from '@/lib/cn';
 import { Icon, type IconName } from './Icon';
+import { Glow } from './Surfaces';
 import { Txt } from './Text';
 import { useTheme } from './theme';
 
@@ -17,17 +19,17 @@ export type Action = { icon: IconName; label: string; onPress: () => void };
 function Actions({ actions }: { actions: Action[] }) {
   const t = useTheme();
   return (
-    <View className="flex-row gap-1">
+    <View className="flex-row gap-2">
       {actions.map((a) => (
         <Pressable
           key={a.label}
           onPress={a.onPress}
           accessibilityRole="button"
           accessibilityLabel={a.label}
-          hitSlop={8}
-          className="h-11 w-11 items-center justify-center active:opacity-70"
+          hitSlop={4}
+          className="h-10 w-10 items-center justify-center rounded-full border border-border-strong bg-surface-2 active:opacity-70"
         >
-          <Icon name={a.icon} size={24} color={t.link} />
+          <Icon name={a.icon} size={19} color={t.text} />
         </Pressable>
       ))}
     </View>
@@ -36,13 +38,16 @@ function Actions({ actions }: { actions: Action[] }) {
 
 /**
  * Every screen. Tab roots pass `title` (large title) or a custom `header`; pushed screens pass `back`
- * (the parent's name) and optionally `title`. `hero` renders edge to edge above the padded content.
+ * (the parent's name) and optionally `title`. `hero` renders edge to edge above the padded content; `darkHero` says that it
+ * is dark at the top in both themes. `glow` lights the top with a poster (its path), or with amber when null.
  */
-export function Screen({ children, title, back, actions = [], header, hero, scroll = true, onRefresh, refreshing = false }: {
-  children: ReactNode; title?: string; back?: string; actions?: Action[]; header?: ReactNode; hero?: ReactNode;
+export function Screen({ children, title, back, actions = [], header, hero, darkHero, glow, scroll = true, onRefresh, refreshing = false }: {
+  children: ReactNode; title?: string; back?: string; actions?: Action[]; header?: ReactNode; hero?: ReactNode; darkHero?: boolean; glow?: string | null;
   scroll?: boolean; onRefresh?: () => void; refreshing?: boolean;
 }) {
   const t = useTheme();
+  const focused = useIsFocused();
+  const [pastHero, setPastHero] = useState(false);
   // Pull to refresh does not exist on web: offer the same action in the header.
   const acts = onRefresh && Platform.OS === 'web' ? [...actions, { icon: 'refresh-cw' as const, label: refreshing ? 'Syncing' : 'Sync', onPress: onRefresh }] : actions;
   const body = (
@@ -60,11 +65,17 @@ export function Screen({ children, title, back, actions = [], header, hero, scro
   );
   return (
     <SafeAreaView edges={hero ? ['left', 'right'] : ['top', 'left', 'right']} className="flex-1 bg-bg">
+      {darkHero && focused && !pastHero ? <StatusBar style="light" /> : null}
+      {/* iOS takes the colour from the navigator and ignores <StatusBar>. */}
+      {darkHero && Platform.OS === 'ios' ? <Stack.Screen options={{ statusBarStyle: pastHero ? 'auto' : 'light' }} /> : null}
+      {glow !== undefined ? <Glow path={glow} /> : null}
       {back ? <BackBar label={back} actions={acts} /> : null}
       {scroll ? (
         <ScrollView
           contentContainerClassName={back || hero ? 'pb-10' : 'pb-[120px]'}
           keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={64}
+          onScroll={darkHero ? (e) => setPastHero(e.nativeEvent.contentOffset.y > 240) : undefined}
           refreshControl={
             onRefresh && Platform.OS !== 'web' ? (
               <RefreshControl

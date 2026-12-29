@@ -1,6 +1,8 @@
 import { createGetUrl } from 'fumadocs-core/source';
 
 export const appName = 'ScroSync Docs';
+/** The public origin, for absolute links. */
+export const origin = (process.env.NEXT_PUBLIC_DOCS_ORIGIN || 'http://localhost:3000').replace(/\/+$/, '');
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
 

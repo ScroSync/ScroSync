@@ -4,8 +4,8 @@ import { TextLink } from '@/components/ui';
 import { CONTACT_EMAIL, LEGAL_NAME } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: 'Terms',
-  description: 'The terms for using ScroSync Hosted.',
+  title: 'Terms of service',
+  description: 'Terms for ScroSync Hosted: your account, the 7-day trial, renewals, cancellation, refunds, fair use and what happens if the service closes.',
   alternates: { canonical: '/terms' },
 };
 

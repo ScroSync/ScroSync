@@ -21,7 +21,7 @@ const DEFAULT_WEIGHT: Record<Variant, Weight> = {
   largeTitle: 800,
   title: 800,
   hero: 800,
-  section: 700,
+  section: 800,
   headline: 700,
   body: 500,
   sub: 400,

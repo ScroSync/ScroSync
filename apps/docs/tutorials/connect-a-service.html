@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Connect a streaming service</title>
+    <link rel="stylesheet" href="shared/kit.css" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="shared/icons.js"></script>
+    <script src="shared/kit.js"></script>
+  </head>
+  <body>
+    <div id="root" data-composition-id="connect-a-service" data-start="0" data-duration="31" data-fps="30" data-poster="5.3" data-width="1920" data-height="1080">
+      <div class="ticks"></div>
+      <p id="step-1" class="step clip" data-start="0" data-duration="3.4">Open You and tap Streaming services.</p>
+      <p id="step-2" class="step clip" data-start="3.4" data-duration="3.4">Tap Connect next to your service.</p>
+      <p id="step-3" class="step clip" data-start="6.8" data-duration="3.8">Sign in on the service’s own page.</p>
+      <p id="step-4" class="step clip" data-start="10.6" data-duration="4.8">Pick your profile, then tap Done.</p>
+      <p id="step-5" class="step clip" data-start="15.4" data-duration="4.8">Tap Sync now to bring in your plays.</p>
+      <p id="step-6" class="step clip" data-start="20.2" data-duration="4.2">A long history arrives over several syncs.</p>
+      <p id="step-7" class="step clip" data-start="24.4" data-duration="6.6">Your plays are in the Library tab.</p>
+      <div class="assets" data-layout-ignore>
+        <span style="font:400 9px Manrope">a</span><span style="font:500 9px Manrope">a</span><span style="font:600 9px Manrope">a</span><span style="font:700 9px Manrope">a</span><span style="font:800 9px Manrope">a</span>
+        <img src="shared/art/harbor.png" alt="" /><img src="shared/art/harbor-poster.png" alt="" /><img src="shared/art/paper-poster.png" alt="" /><img src="shared/art/quiet-poster.png" alt="" /><img src="shared/art/north-poster.png" alt="" /><img src="shared/art/orchard-poster.png" alt="" /><img src="shared/art/saints-poster.png" alt="" /><img src="shared/art/copper-poster.png" alt="" />
+      </div>
+      <div id="cam"><div id="phone"><div id="view" data-layout-allow-occlusion data-layout-allow-overlap data-layout-allow-overflow></div></div></div>
+    </div>
+
+    <script>
+      const service = (id, name, action, extra = '') => `
+        <div class="card p" id="card-${id}" style="height:84px;overflow:hidden">
+          <div class="row" style="gap:12px;height:50px;align-items:flex-start">
+            <div class="grow"><div style="font-size:18px;line-height:22px;font-weight:800">${name}</div><div style="position:relative;height:22px;line-height:22px;margin-top:6px" id="state-${id}"><span class="badge">Not connected</span></div></div>
+            <div style="position:relative" id="act-${id}">${action}</div></div>${extra}</div>`;
+      const connect = ui.btn('Connect', { kind: 'second', size: 'sm' });
+      const over = 'position:absolute;right:0;top:0';
+      const shelf = (top, name, shows) => `
+        <div class="pad between" style="top:${top}px"><div class="h2">${name}</div><div class="amber" style="font-size:15px;font-weight:600">All ${shows.length}</div></div>
+        <div style="position:absolute;left:20px;top:${top + 38}px;display:flex;gap:12px">${shows
+          .map(([slug, title, watched, aired]) => `<div class="title" style="width:108px">${ui.poster(slug, 108)}<div class="one" style="font-size:13px;line-height:18px;font-weight:700;margin:8px 0">${title}</div>${aired ? ui.eps(watched, aired) : ''}</div>`)
+          .join('')}</div>`;
+
+      mountPhone({
+        you: youScreen({ stats: ['0 h', '0', '0 days'], later: ['76 h', '96', '3 days'] }),
+        services: `
+          ${ui.status()}${ui.back('You', 'back-you')}
+          <div class="pad title1">Streaming services</div>
+          <div class="pad body muted" style="top:156px;font-size:14px">ScroSync reads your watch history while it is open, every 6 to 12 hours, and never changes anything on the service. You sign in inside the app’s browser, so ScroSync never sees your password.</div>
+          <div class="pad card p" id="report" style="top:256px;height:55px;font-size:15px;line-height:21px">Netflix: Up to date · 100 plays added</div>
+          <div class="pad" id="first" style="top:256px">${service(
+            'netflix',
+            'Netflix',
+            `<div id="b-connect">${connect}</div><div id="b-sync" style="${over}">${ui.btn('Sync now', { size: 'sm' })}</div><div id="b-busy" style="${over}"><div style="opacity:.45">${ui.btn('Syncing…', { size: 'sm' })}</div></div>`,
+            `<div id="more"><div class="sub muted" style="position:relative;margin-top:10px;height:18px" id="detail"><span id="d-new" style="position:absolute">Not synced yet.</span><span id="d-done" style="position:absolute">Last sync Dec 28, 2026, 9:41 PM. Next sync after Dec 29, 2026, 5:12 AM.</span></div><div style="display:flex;justify-content:flex-end;margin-top:10px">${ui.btn('Disconnect', { kind: 'ghost', size: 'sm' })}</div></div>`,
+          )}</div>
+          <div class="pad" id="rest" style="top:356px;display:grid;gap:16px">${['Prime Video', 'Crunchyroll', 'YouTube', 'JioHotstar', 'Apple TV+'].map((n, i) => service(`s${i}`, n, connect)).join('')}</div>`,
+        signin: `
+          ${ui.status()}
+          <div style="position:absolute;left:0;right:0;top:50px;height:74px;padding:0 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)">
+            <div class="sub grow" style="font-weight:600">Sign in to Netflix, pick your profile, then tap Done. ScroSync never sees your password.</div>${ui.btn('Done', { size: 'sm', id: 'done' })}</div>
+          <div style="position:absolute;left:0;right:0;top:124px;bottom:0;background:#131316"></div>
+          <div class="pad" style="top:176px;display:flex;flex-direction:column;align-items:center;gap:12px"><div class="letter" style="width:60px;height:60px;border-radius:17px;font-size:27px">N</div><div style="font-size:24px;line-height:30px;font-weight:800">Netflix</div></div>
+          <div class="pad" id="form" style="top:314px;display:grid;gap:14px">
+            <div class="field">${icon('mail', 20)}<span>sam@example.com</span></div>
+            <div class="field">${icon('lock', 20)}<span style="letter-spacing:3px">••••••••••</span></div>
+            <div class="btn full" id="signin-btn" style="background:#3a3a43;color:var(--text)">Sign in</div></div>
+          <div class="pad" id="profiles" style="top:314px"><div style="text-align:center;font-size:18px;line-height:24px;font-weight:700">Choose a profile</div>
+            <div style="display:flex;justify-content:center;gap:34px;margin-top:22px">${['Sam', 'Alex'].map((n) => `<div id="p-${n}" style="text-align:center;font-size:16px;line-height:22px;font-weight:600"><div class="avatar" style="position:relative;width:92px;height:92px;font-size:34px;margin-bottom:10px;background:#3a3a43;color:var(--text)">${n[0]}${n === 'Sam' ? '<i id="p-on" style="position:absolute;inset:-5px;border-radius:50%;box-shadow:inset 0 0 0 3px var(--text)"></i>' : ''}</div>${n}</div>`).join('')}</div></div>`,
+        library: `
+          <div class="artlight"><img src="shared/art/harbor.png" alt="" /></div>${ui.status()}
+          <div class="pad between" style="top:64px"><div class="h1">Library</div>${ui.round('rows-3', 40, { size: 19 })}</div>
+          <div class="pad seg" style="top:120px"><span class="on">Shows</span><span>Movies</span><span>Lists</span></div>
+          <div class="pad title" style="top:178px">${ui.still('harbor', 350, 156, { fy: 0.25, radius: 24, extra: `
+            <div style="position:absolute;inset:0;background:linear-gradient(#0a0d1400 20%,#0a0d14cc 70%,#0a0d14f2)"></div>
+            <div class="row" style="position:absolute;left:17px;right:17px;bottom:17px;gap:16px;align-items:flex-end;color:#fff"><div class="grow"><div class="sub" style="font-weight:600;opacity:.8">Last watched</div><div class="one" style="font-size:23px;line-height:29px;font-weight:800;margin:4px 0">Harbor Nine</div><div class="bar art"><i style="width:80%"></i></div></div>${ui.round('play', 48, { kind: 'on' })}</div>` })}</div>
+          ${shelf(358, 'Watching', [['harbor', 'Harbor Nine', 4, 5], ['paper', 'Paper Kingdoms', 3, 8], ['quiet', 'The Quiet Floor', 2, 3], ['north', 'North Bound', 5, 7]])}
+          ${shelf(620, 'Completed', [['orchard', 'Glass Orchard'], ['saints', 'Saltwater Saints'], ['copper', 'Copper Sky']])}${ui.tabs('Library')}`,
+      });
+
+      const f = film();
+      gsap.set(['#report', '#b-sync', '#b-busy', '#d-done', '#profiles', '#p-on', '#more'], { autoAlpha: 0 });
+      f.$('#state-netflix').insertAdjacentHTML('beforeend', '<span class="badge good" id="s-on" style="position:absolute;left:0;top:0">Connected</span><span class="badge good" id="s-synced" style="position:absolute;left:0;top:0">Synced</span>');
+      f.$('#state-netflix .badge').id = 's-off';
+      gsap.set(['#s-on', '#s-synced'], { autoAlpha: 0 });
+
+      // You: Streaming services
+      f.cam(-1, 1.14);
+      f.cam(0.2, 2, '#go-services', 1);
+      f.tap(1.9, '#go-services');
+      f.push(2.15, '#you', '#services');
+      f.cam(2.2, 1.14, 422, 0.8);
+
+      // Connect
+      f.cam(3.7, 2.25, '#card-netflix');
+      f.tap(5.5, '#b-connect');
+      f.tl.set('#signin', { autoAlpha: 1, zIndex: 3 }, 5.75).fromTo('#signin', { y: 844 }, { y: 0, duration: 0.55, ease: 'power3.out', immediateRender: false }, 5.75);
+      f.cam(5.8, 1.14, 422, 0.8);
+
+      // Sign in on the service's own page, pick a profile, Done
+      f.cam(7.1, 2, '#form');
+      f.tap(9.2, '#signin-btn');
+      f.turn(9.45, '#form', '#profiles');
+      f.tap(11.9, '#p-Sam', { dy: -14 });
+      f.swap(11.95, null, '#p-on', 0.1);
+      f.cam(12.4, 2, 180);
+      f.tap(14.3, '#done');
+      f.tl.set('#services', { autoAlpha: 0 }, 6.4).set('#services', { autoAlpha: 1 }, 14.4);
+      f.tl.set('#card-netflix', { height: 158 }, 14.4).set('#more', { autoAlpha: 1 }, 14.4).set('#rest', { y: 74 }, 14.4);
+      f.swap(14.4, '#s-off', '#s-on', 0.01).swap(14.4, '#b-connect', '#b-sync', 0.01);
+      f.tl.to('#signin', { y: 844, duration: 0.45, ease: 'power2.in' }, 14.55).set('#signin', { autoAlpha: 0 }, 15);
+
+      // Sync now
+      f.cam(15.1, 2.2, 337);
+      f.tap(17.4, '#b-sync');
+      f.swap(17.5, '#b-sync', '#b-busy', 0.1);
+      f.swap(20, '#b-busy', '#b-sync', 0.1).swap(20, '#s-on', '#s-synced', 0.2).swap(20, '#d-new', '#d-done', 0.2);
+      f.tl.to(['#first', '#rest'], { y: (i) => (i ? 163 : 71), duration: 0.35 }, 20).to('#detail', { height: 36, duration: 0.35 }, 20).to('#card-netflix', { height: 176, duration: 0.35 }, 20).to('#report', { autoAlpha: 1, duration: 0.3 }, 20.15);
+      f.tl.set('.stat-old', { autoAlpha: 0 }, 21).set('.stat-new', { autoAlpha: 1 }, 21);
+
+      // Library
+      f.cam(23.6, 1.14);
+      f.tap(25.4, '#back-you');
+      f.pop(25.6, '#services', '#you');
+      f.tap(27, '#you [data-tab="Library"]');
+      f.swap(27.1, '#you', '#library', 0.01);
+      f.tl.fromTo('#library .title', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.07, ease: 'power2.out' }, 27.3);
+      f.cam(27.5, 1.5, 0, 1.2);
+      f.done('connect-a-service');
+    </script>
+  </body>
+</html>

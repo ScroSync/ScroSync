@@ -4,10 +4,11 @@ import { router } from 'expo-router';
 import { calendar, showKeyOf, upNext } from '@scrosync/core';
 import { PROVIDERS } from '@scrosync/adapters';
 import { signedOutProviders } from '@/svod/sync';
-import { Avatar, Banner, Button, Card, Divider, Empty, ListRow, Loading, Poster, Screen, Section, Txt, useToast } from '@/components/ui';
+import { Avatar, Banner, Button, Card, Empty, ListRow, Loading, Poster, Screen, Section, Ticks, Txt, useToast } from '@/components/ui';
 import { ContinueCards, type ContinueItem } from '@/components/title/ContinueCards';
 import { EpisodeSheet } from '@/components/title/EpisodeSheet';
-import { halfWatched, idsOf, titleOf } from '@/lib/media';
+import { cn } from '@/lib/cn';
+import { halfWatched, idsOf, seasonOf, titleOf } from '@/lib/media';
 import { today, useLibrary, useLive, useServices } from '@/storage/ServicesProvider';
 
 export default function Home() {
@@ -31,28 +32,19 @@ export default function Home() {
   // Services that report history without progress never have a half-watched title, so the next episode leads instead.
   const lead: ContinueItem[] = watching.length > 0 ? watching : next.slice(0, 1).map((e) => ({ key: e.showKey, next: e }));
   const rows = next.filter((e) => !lead.some((x) => x.next === e)).slice(0, 20);
-  const week = calendar(data.states, data.meta, now, 7);
-  const open = (key: string) => router.push({ pathname: '/item/[key]', params: { key } });
+  const days = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${now}T12:00:00Z`) + i * 86_400_000));
+  const week = calendar(data.states, data.meta, now, 6);
+  const front = lead[0] ? (showKeyOf(lead[0].key) ?? lead[0].key) : null;
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const headline = hour >= 17 ? 'Tonight' : 'Today';
+  const headline = new Date().getHours() >= 17 ? 'Tonight' : 'Today';
   const header = (
-    <View className="flex-row items-center justify-between gap-3">
-      <View className="flex-1 gap-0.5">
-        <Txt variant="sub" tone="muted">{greeting}</Txt>
-        <Txt variant="largeTitle" numberOfLines={1} accessibilityRole="header">{headline}</Txt>
-      </View>
+    <View className="flex-row items-center justify-between gap-3 pt-2">
+      <Txt variant="largeTitle" numberOfLines={1} accessibilityRole="header" className="flex-1">{headline}</Txt>
       <Pressable onPress={() => router.push('/you')} accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8} className="active:opacity-80">
         <Avatar name={account ?? '?'} />
       </Pressable>
     </View>
   );
-
-  const dayLabel = (d: string) =>
-    d === now
-      ? 'Today'
-      : new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).replace(/,/g, '');
 
   const markNext = (e: (typeof next)[number]) => {
     const ids = idsOf(e.showKey, data.meta.get(e.showKey));
@@ -76,7 +68,7 @@ export default function Home() {
   };
 
   return (
-    <Screen header={header} onRefresh={() => void s.sync()} refreshing={s.syncing}>
+    <Screen header={header} glow={(front && data.meta.get(front)?.posterPath) || null} onRefresh={() => void s.sync()} refreshing={s.syncing}>
       {s.lastError?.code === 'E2EE_LOCKED' ? (
         <Banner
           icon="lock-keyhole"
@@ -140,32 +132,31 @@ export default function Home() {
           {rows.length === 0 ? (
             next.length > 0 ? null : <Empty>Mark an episode watched to start tracking a show.</Empty>
           ) : (
-            <Card padded={false}>
-              {rows.map((e, i) => (
-                <View key={e.showKey}>
-                  {i > 0 ? <Divider inset={72} /> : null}
-                  <View className="flex-row items-center gap-3 px-4 py-3">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-3 px-5">
+              {rows.map((e) => {
+                const season = seasonOf(e.progress);
+                return (
+                  <View key={e.showKey} className="w-[108px]">
                     <Pressable
                       onPress={() => setSheet({ showKey: e.showKey, season: e.next.season, episode: e.next.episode })}
                       accessibilityRole="button"
                       accessibilityLabel={e.title}
-                      className="flex-1 flex-row items-center gap-4 active:opacity-80"
+                      className="gap-2 active:opacity-80"
                     >
-                      <Poster path={e.posterPath} size={40} />
-                      <View className="flex-1 gap-0.5">
-                        <Txt variant="headline" numberOfLines={1}>{e.title}</Txt>
-                        <Txt variant="sub" tone="muted" numberOfLines={1}>
-                          S{e.next.season} · E{e.next.episode}
-                          {e.next.name ? ` · ${e.next.name}` : ''}
-                        </Txt>
-                        <Txt variant="sub" tone="muted">{e.progress.watched}/{e.progress.aired} episodes</Txt>
-                      </View>
+                      <Poster path={e.posterPath} size={108} />
+                      <Txt variant="sub" weight={700} numberOfLines={1}>{e.title}</Txt>
                     </Pressable>
-                    <Button icon="check" kind="secondary" size="sm" accessibilityLabel="Mark watched" onPress={() => markNext(e)} />
+                    <View className="flex-row items-center gap-2">
+                      <View className="flex-1 gap-1.5">
+                        <Txt variant="sub" tone="muted" numberOfLines={1}>S{e.next.season} · E{e.next.episode}</Txt>
+                        {season ? <Ticks watched={season.watched} aired={season.aired} /> : null}
+                      </View>
+                      <Button icon="check" kind="secondary" size="sm" accessibilityLabel={`Mark ${e.title} watched`} onPress={() => markNext(e)} />
+                    </View>
                   </View>
-                </View>
-              ))}
-            </Card>
+                );
+              })}
+            </ScrollView>
           )}
           {sheet ? <EpisodeSheet showKey={sheet.showKey} season={sheet.season} episode={sheet.episode} onClose={() => setSheet(null)} /> : null}
         </>
@@ -175,24 +166,26 @@ export default function Home() {
       {week.length === 0 ? (
         <Txt tone="muted">Shows you follow will appear here.</Txt>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-3 px-5">
-          {week.slice(0, 10).map((e, i) => (
-            <Card
-              key={`${e.key}:${e.season}:${e.episode}:${i}`}
-              onPress={() => open(e.key)}
-              className="w-[220px] flex-row items-center gap-3"
-            >
-              <Poster path={e.posterPath} size={40} />
-              <View className="flex-1 gap-0.5">
-                <Txt variant="sub" tone="link" weight={700}>{dayLabel(e.date)}</Txt>
-                <Txt variant="headline" numberOfLines={1}>{e.title}</Txt>
-                <Txt variant="sub" tone="muted" numberOfLines={1}>
-                  {e.kind === 'episode' ? `S${e.season} · E${e.episode}${e.episodeName ? ` · ${e.episodeName}` : ''}` : 'Movie release'}
-                </Txt>
-              </View>
-            </Card>
-          ))}
-        </ScrollView>
+        <View className="flex-row gap-1.5">
+          {days.map((d) => {
+            const day = d.toISOString().slice(0, 10);
+            const airs = week.filter((e) => e.date === day);
+            const local = (options: Intl.DateTimeFormatOptions) => d.toLocaleDateString(undefined, { ...options, timeZone: 'UTC' });
+            return (
+              <Pressable
+                key={day}
+                onPress={() => router.push('/calendar')}
+                accessibilityRole="button"
+                accessibilityLabel={[local({ weekday: 'long', day: 'numeric' }), ...(airs.length > 0 ? airs.map((e) => e.title) : ['nothing new'])].join(', ')}
+                className={cn('h-14 flex-1 items-center justify-center rounded-[13px] border bg-surface active:opacity-80', airs.length > 0 ? 'border-accent-muted' : 'border-border-strong')}
+              >
+                <Txt tone="muted" weight={600} className="text-[11px] leading-[14px]">{local({ weekday: 'narrow' })}</Txt>
+                <Txt tone={airs.length > 0 ? 'text' : 'muted'} weight={800} className="text-[17px] leading-[21px]">{d.getUTCDate()}</Txt>
+                <View className={cn('mt-0.5 h-[5px] w-[5px] rounded-full', airs.length > 0 && 'bg-accent')} />
+              </Pressable>
+            );
+          })}
+        </View>
       )}
     </Screen>
   );

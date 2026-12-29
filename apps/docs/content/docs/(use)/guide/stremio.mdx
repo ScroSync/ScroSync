@@ -1,0 +1,96 @@
+---
+title: "Use ScroSync with Stremio"
+nav: "Stremio"
+description: "Show your ScroSync lists in Stremio with the addon, record what you play there, and link your Stremio library to your watch history."
+icon: MonitorPlay
+---
+
+ScroSync works with Stremio in two ways. You can use one of them or both. Your ScroSync account must be in Hybrid mode.
+
+- The **addon** shows your ScroSync lists in Stremio and records what you play there.
+- The **account link** keeps the watched marks in your Stremio library the same as in ScroSync.
+
+Start with the addon if you are not sure.
+
+## Install the addon
+
+<Steps>
+<Step>
+
+Open **You**, then **Integrations**, and scroll to **Tokens**.
+
+</Step>
+<Step>
+
+Tap **+ Stremio addon**, then tap **Install in Stremio**.
+
+</Step>
+<Step>
+
+Stremio opens. Confirm the installation there.
+
+</Step>
+</Steps>
+
+Stremio now has these rows:
+
+- **ScroSync: Continue Watching**
+- **ScroSync: Up Next**
+- **ScroSync: Watchlist**
+
+Your own lists can show up there too. Open a list in ScroSync and turn on **Show in Stremio**. See
+[Library and lists](/docs/guide/library-and-lists).
+
+What you play in Stremio is now recorded in ScroSync. When you add a title to your Stremio library, it goes on your
+ScroSync watchlist.
+
+<Callout type="warn">
+The address of the addon is personal. Anyone who has it can see your lists and add plays. If you shared it by mistake, tap **Revoke**
+next to the token and make a new one.
+</Callout>
+
+## Link your Stremio account
+
+<Steps>
+<Step>
+
+Open **You**, then **Integrations**. Next to **Media servers**, tap **Add** and choose **Stremio**.
+
+</Step>
+<Step>
+
+Choose **Import only**, **Two-way** or **Export only**, then tap **Link Stremio account**.
+
+</Step>
+<Step>
+
+ScroSync shows a code. Tap **Open link.stremio.com**, sign in to Stremio and confirm the code.
+
+</Step>
+<Step>
+
+Go back to ScroSync and tap **I've confirmed it**.
+
+</Step>
+</Steps>
+
+Good to know:
+
+- ScroSync only updates titles that are already in your Stremio library. It does not add new ones.
+- Stremio does not say when you watched something. Those plays come in without a date, and only for titles that have no
+  play yet.
+- Stremio keeps one resume point per show, so only your latest episode carries over.
+
+## If something goes wrong
+
+- **"Not confirmed yet. Try again in a moment."** Confirm the code at link.stremio.com, then tap **I've confirmed it**
+  again.
+- **"Not available in Strict E2EE: the server cannot read your library there."** Stremio needs the Hybrid mode. See
+  [Choose a privacy mode](/docs/guide/privacy).
+- **Your lists disappeared from Stremio.** If you tapped **Revoke**, make a new token and install the addon again. If you
+  switched to Strict E2EE, the lists stay empty until you go back to Hybrid.
+
+## Next
+
+- [Make a list and show it in Stremio](/docs/guide/library-and-lists)
+- [Find the next episode on Home](/docs/guide/home)

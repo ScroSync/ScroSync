@@ -1,0 +1,45 @@
+---
+title: "ScroSync Docs"
+nav: "Start"
+description: "Learn how to use ScroSync to track what you watch across services, run it on your own server, or work on the code yourself."
+icon: House
+---
+
+ScroSync puts what you watch on streaming services, media servers, players and trackers into one library.
+
+## Use ScroSync
+
+<Cards>
+  <Card title="Get started" href="/docs/guide/get-started" description="Create an account, choose a privacy mode and connect your first service." />
+  <Card title="Connect a service on a phone" href="/docs/guide/connect-on-a-phone" description="Netflix, Prime Video, YouTube, Crunchyroll, JioHotstar and Apple TV+." />
+  <Card title="Import your history" href="/docs/guide/import-history" description="Load a file from Trakt, Letterboxd, IMDb or MyDramaList." />
+  <Card title="Troubleshooting" href="/docs/guide/troubleshooting" description="Look up a message and see what to do." />
+</Cards>
+
+The [user guide](/docs/guide) has a page for every other job.
+
+## Run your own server
+
+<Cards>
+  <Card title="Self-hosting" href="/docs/self-hosting" description="Two commands with Docker, alone or behind a reverse proxy you already use." />
+</Cards>
+
+## Look up the details
+
+<Cards>
+  <Card title="Integrations" href="/docs/integrations" description="Tokens, webhooks, trackers, players, file formats and server settings." />
+  <Card title="Streaming services" href="/docs/streaming-services" description="What Netflix, Prime Video and the others give, and what they leave out." />
+</Cards>
+
+## Work on ScroSync
+
+<Cards>
+  <Card title="Mobile E2E" href="/docs/mobile-e2e" description="Maestro flows and the runner for iOS and Android." />
+</Cards>
+
+The repository has four parts:
+
+- **App**: Expo and React Native on iOS, Android and web.
+- **Browser extension**: runs the adapters inside the tab where you are signed in to a service.
+- **Server**: Spring Boot and Postgres, with scoped integration tokens and optional E2EE.
+- **Landing page and docs**: Next.js and Tailwind (`apps/web`) and Fumadocs (`apps/docs`).

@@ -5,7 +5,7 @@ import { CONTACT_EMAIL, EMAIL_PROVIDER, LEGAL_NAME } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Privacy policy',
-  description: 'What ScroSync Hosted stores, who else receives data, and how to export or delete it.',
+  description: 'What ScroSync Hosted stores, what stays on your device, who else receives data, and how to export or delete your watch history.',
   alternates: { canonical: '/privacy' },
 };
 

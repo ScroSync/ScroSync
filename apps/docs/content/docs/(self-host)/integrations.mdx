@@ -1,9 +1,9 @@
 ---
-title: Integrations
-description: "Scoped tokens, Stremio, Jellyfin, Emby, Plex, mpv, Kodi, trackers and import/export."
+title: "Plex, Jellyfin, Stremio and Trakt sync"
+nav: "Integrations"
+description: "Technical reference for tokens, Stremio, Jellyfin, Emby, Plex, mpv, Kodi, trackers, file imports and the server settings they need."
+icon: Plug
 ---
-
-# Integrations
 
 All integration URLs carry a **scoped integration token** (You → Integrations, or `POST /api/v1/tokens`).
 A token works for exactly one scope (`STREMIO_ADDON`, `WEBHOOK_JELLYFIN`, `WEBHOOK_PLEX`, `WEBHOOK_EMBY`,
@@ -33,9 +33,10 @@ mirrors Stremio library changes into the watchlist.
 
 ## Stremio library sync
 
-You → Integrations → Stremio shows a code; confirm it at link.stremio.com while signed in to Stremio. Imports
-only fill gaps (precision `unknown`): they never add a play to, or move the time of, a title already watched
-elsewhere. Resume points (`timeOffset`/`duration`) import as in-progress. Two-way sync flags titles already in your
+You → Integrations → Media servers → Add → Stremio → Link Stremio account shows a code; confirm it at
+link.stremio.com while signed in to Stremio. Imports only fill gaps (precision `unknown`): they never add a play to, or
+move the time of, a title already watched elsewhere.
+Resume points (`timeOffset`/`duration`) import as in-progress. Two-way sync flags titles already in your
 Stremio library, clears watched flags for titles explicitly unwatched in ScroSync, and pushes the most recent
 in-progress episode as the series' current `video_id`/`timeOffset`/`duration` using cached TMDB episode runtime.
 Stremio stores only one active resume video per series, so per-episode progress beyond that one active episode cannot
@@ -127,7 +128,7 @@ server environment. Trakt/SIMKL histories that lack a matching TMDB/IMDB/TVDB id
 
 ## Import and export
 
-You → Import and export, on the device:
+You → Import / export, on the device:
 
 - Trakt export JSON (`watched-*.json`, `history-*.json`, `watchlist-*.json`, `ratings-*.json`); season ratings are left out
 - Letterboxd export CSV (`diary.csv`, `watched.csv`, `ratings.csv`, `watchlist.csv`)

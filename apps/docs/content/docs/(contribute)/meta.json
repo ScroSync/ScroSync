@@ -1,0 +1,8 @@
+{
+  "title": "Contribute",
+  "root": true,
+  "pages": [
+    "streaming-services-internals",
+    "mobile-e2e"
+  ]
+}

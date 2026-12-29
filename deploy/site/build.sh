@@ -28,11 +28,13 @@ cp -R apps/docs/out/. "$out"
 cp -R apps/web/out/. "$out"
 cp -R apps/app/dist/. "$out/app"
 cp deploy/site/_headers "$out"
+# The streaming services page had another address until December 2026.
+printf '/docs/svod /docs/streaming-services 301\n' > "$out/_redirects"
 # The web app routes in the browser, so every screen gets its index page. Not /app/*: Cloudflare applies rewrites before
 # it looks for files, so that would replace the scripts too.
 for screen in $(cd apps/app/app && ls . '(tabs)' | sed -n 's/\.tsx$//; /^index$/d; /^[a-z][a-z-]*$/p'); do
   printf '/app/%s /app/ 200\n/app/%s/* /app/ 200\n' "$screen" "$screen"
-done > "$out/_redirects"
+done >> "$out/_redirects"
 # Empty on purpose. The default rules of cf leave out every node_modules folder, and Expo keeps fonts and SQLite in one.
 : > "$out/.assetsignore"
 echo "Built $site in $out"

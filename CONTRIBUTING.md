@@ -37,7 +37,7 @@ Full-stack E2E with real Postgres, OpenBao Transit, the native server, Mailpit a
 bun run e2e:stack            # add --no-build to reuse scrosync-server:e2e, --keep to inspect containers
 ```
 
-Mobile E2E with Maestro is described in [the docs](apps/docs/content/docs/mobile-e2e.mdx).
+Mobile E2E with Maestro is described in [the docs](apps/docs/content/docs/%28contribute%29/mobile-e2e.mdx).
 
 ## Layout
 
@@ -70,7 +70,7 @@ Design tokens are in [DESIGN.md](DESIGN.md).
 
 - Test fixtures are synthetic. Never commit real titles, ids, account names, cookies, tokens or HAR files.
 - To check an adapter against the real service, follow
-  [Verifying an adapter](apps/docs/content/docs/svod.mdx): one manual capture with your own account, then
+  [Verifying an adapter](apps/docs/content/docs/%28contribute%29/streaming-services-internals.mdx): one manual capture with your own account, then
   `bun sanitize-har`, then replace what is left with made-up values.
 - `.tmp/` and `*.har` are gitignored. Keep raw captures there and delete them when done.
 

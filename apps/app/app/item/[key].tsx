@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { parseCanonicalKey, showProgress, type EpisodeMeta } from '@scrosync/core';
-import { Button, Card, Chip, Chips, Divider, Field, Icon, type IconName, ListRow, Loading, PosterHero, Progress, Rating, Row, Screen, Section, Sheet, StateIcon, Still, Txt, useTheme, useToast } from '@/components/ui';
+import { Badge, Button, Card, Chip, Chips, Divider, Field, Icon, type IconName, ListRow, Loading, PosterHero, Progress, Rating, Row, Screen, Section, Sheet, StateIcon, Still, Txt, useTheme, useToast } from '@/components/ui';
 import { EpisodeSheet } from '@/components/title/EpisodeSheet';
-import { OpenInButton } from '@/components/title/OpenInButton';
+import { openInLabel, useOpenIn } from '@/components/title/OpenInButton';
 import { Facts, PeopleRow, money, useTitleDetails } from '@/components/title/details';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/errors';
-import { STATUS_LABEL, idsOf, shareTitle, stremioUrl, titleOf } from '@/lib/media';
+import { STATUS_LABEL, idsOf, libraryEntries, shareTitle, stremioUrl, titleOf } from '@/lib/media';
 import { refreshMetadata } from '@/storage/metadata';
 import { today, useLibrary, useServices } from '@/storage/ServicesProvider';
 
 /** The local day of a play. One known only by its date is stored as midnight UTC, which is the day before in the Americas. */
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, Date.parse(iso) % 86_400_000 === 0 ? { timeZone: 'UTC' } : undefined);
+
+/** A release day like "23 Dec", with the year when it is not this one. */
+const airDay = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC', ...(day.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) });
 
 export default function Item() {
   const { key } = useLocalSearchParams<{ key: string }>();
@@ -21,12 +25,15 @@ export default function Item() {
   // Only on opening: a session that ends later must not throw away a note being written.
   const [signedOut] = useState(!s.signedIn);
   const data = useLibrary();
+  const serviceOf = useOpenIn(data?.events);
   const t = useTheme();
   const [notes, setNotes] = useState<string | null>(null);
   const [seasonSel, setSeasonSel] = useState<number | null>(null);
   const [sheet, setSheet] = useState<{ season: number; episode: number } | null>(null);
   const [listSheet, setListSheet] = useState(false);
   const [more, setMore] = useState(false);
+  const [allEpisodes, setAllEpisodes] = useState(false);
+  const { width } = useWindowDimensions();
   const toast = useToast();
   const parsed = parseCanonicalKey(key);
 
@@ -74,19 +81,21 @@ export default function Item() {
   const inList = new Set(data.items.filter((i) => i.canonicalKey === key).map((i) => i.listId));
   const manualLists = data.lists.filter((l) => !l.isSmart);
 
-  // Hero copy: kind · year · up to 2 genres, then runtime/seasons and the user's rating.
+  // Next to the poster: year and genres, then runtime and seasons.
   const kindLabel = parsed.kind === 'movie' ? 'Movie' : parsed.season != null ? 'Episode' : 'Show';
   const year = meta?.releaseDate?.slice(0, 4);
   const genres = meta?.genres.slice(0, 2).join(', ');
-  const eyebrow = [kindLabel, year, genres].filter(Boolean).join(' · ');
-  const seasonCount = seasons.length;
-  const heroMeta = [meta?.runtimeMins ? `${meta.runtimeMins} min` : null, isShow && seasonCount ? `${seasonCount} season${seasonCount > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ');
-  const statusLine = [STATUS_LABEL[state?.status ?? ''] ?? 'Not in library', state?.playCount ? `${state.playCount} play${state.playCount > 1 ? 's' : ''}` : null, state?.lastWatchedAt ? `last ${dayOf(state.lastWatchedAt)}` : null].filter(Boolean).join(' · ');
+  const heroMeta = [
+    [year, genres].filter(Boolean).join(' · ') || kindLabel,
+    [meta?.runtimeMins ? `${meta.runtimeMins} min` : null, seasons.length ? `${seasons.length} season${seasons.length > 1 ? 's' : ''}` : null].filter(Boolean).join(' · '),
+  ];
+  // A show the user never set a status for has one through its episodes.
+  const own = data.states.filter((x) => x.canonicalKey === key || x.canonicalKey.startsWith(`${key}:s`));
+  const status = STATUS_LABEL[libraryEntries({ ...data, states: own }, today())[0]?.status ?? state?.status ?? ''];
+  const service = serviceOf(key);
 
   // Primary watch action: a movie marks itself watched; a show marks its next aired, unwatched episode (specials skipped).
   const nextEp = isShow && meta ? meta.episodes.find((e) => e.season > 0 && aired(e) && !episodeStates.has(`${e.season}:${e.episode}`)) ?? null : null;
-
-  const epSub = (e: EpisodeMeta) => (!aired(e) && e.airDate ? `airs ${e.airDate}` : meta?.runtimeMins ? `${meta.runtimeMins} min` : e.airDate ?? null);
 
   const onWatchlist = state?.status === 'plan_to_watch';
   const tiles: { icon: IconName; label: string; selected?: boolean; onPress: () => void }[] = [
@@ -111,61 +120,173 @@ export default function Item() {
         ? seasonSel
         : (seasons.find((sn) => meta!.episodes.some((e) => e.season === sn && aired(e) && !episodeStates.has(`${e.season}:${e.episode}`))) ?? seasons[0] ?? null);
 
+  const seasonEpisodes = meta?.episodes.filter((e) => e.season === activeSeason) ?? [];
+  const isDone = (e: EpisodeMeta) => episodeStates.has(`${e.season}:${e.episode}`);
+  const airedInSeason = seasonEpisodes.filter(aired);
+  const watchedInSeason = airedInSeason.filter(isDone).length;
+  const listed = allEpisodes ? seasonEpisodes : seasonEpisodes.filter((e) => !isDone(e)).slice(0, 3);
+  const tileSize = Math.min(52, Math.floor((Math.min(width, 900) - 40 - 6 * 6) / 7));
+
+  const facts: [string, string | null | undefined][] = [
+    ['Progress', progress?.aired ? `${progress.watched} of ${progress.aired} aired · ${progress.pct}%` : null],
+    ['Plays', state?.playCount ? String(state.playCount) : null],
+    ['Last watched', state?.lastWatchedAt ? dayOf(state.lastWatchedAt) : null],
+    ['Rating', details?.rating ? `${details.rating}/10${details.vote_count ? ` · ${details.vote_count.toLocaleString()} votes` : ''}` : null],
+    ['Rated', details?.certification],
+    ['Status', details?.status],
+    ['Episodes', isShow && details?.episodes ? `${details.episodes} in ${details.seasons ?? 1} season${(details.seasons ?? 1) > 1 ? 's' : ''}` : null],
+    [isShow ? 'Network' : 'Studio', details?.companies.filter(Boolean).join(', ')],
+    [isShow ? 'First aired' : 'Released', meta?.releaseDate],
+    ['Last aired', isShow ? details?.last_air_date : null],
+    ['Runtime', meta?.runtimeMins ? `${meta.runtimeMins} min` : null],
+    ['Original title', details?.original_title && details.original_title !== title ? details.original_title : null],
+    ['Budget', money(details?.budget)],
+    ['Box office', money(details?.revenue)],
+  ];
+
   const share = async () => {
-    const result = await shareTitle(title, eyebrow);
+    const result = await shareTitle(title, [kindLabel, year, genres].filter(Boolean).join(' · '));
     if (result === 'copied') toast({ message: 'Copied title' });
     else if (result === 'failed') toast({ message: 'Sharing is not available' });
   };
 
   return (
     <Screen
+      darkHero
       hero={
-        <PosterHero path={meta?.posterPath} onShare={() => void share()}>
-          <Txt variant="label" tone="link">{eyebrow}</Txt>
-          <Txt variant="hero" numberOfLines={2}>{title}</Txt>
-          <Row className="gap-2">
-            {heroMeta ? <Txt variant="sub" tone="muted">{heroMeta}</Txt> : null}
-            {state?.userRating ? (
-              <Row className="gap-1">
-                <Icon name="star" size={14} color={t.link} />
-                <Txt variant="sub" tone="muted">{state.userRating}/10 your rating</Txt>
-              </Row>
-            ) : null}
+        <PosterHero art={meta} onShare={() => void share()}>
+          <Txt variant="hero" numberOfLines={4} accessibilityRole="header" className={title.length > 22 ? 'text-[24px] leading-[29px]' : undefined}>{title}</Txt>
+          {heroMeta.map((line) => (line ? <Txt key={line} weight={600} numberOfLines={2} className="text-[14px] leading-5 opacity-80">{line}</Txt> : null))}
+          <Row className="mt-1 gap-2">
+            {status ? <Badge label={status} /> : null}
+            {state?.userRating ? <Badge label={`★ ${state.userRating}`} /> : null}
           </Row>
-          <Txt variant="sub" tone="muted">{statusLine}</Txt>
         </PosterHero>
       }
     >
       {/* iOS 26 also goes back on a swipe across the content, which would take the drag on the rating: keep it to the left edge. */}
       <Stack.Screen options={{ title: '', gestureResponseDistance: { end: 45 } }} />
 
-      {!isShow ? (
-        <Button icon="check" label={state?.playCount ? 'Watched again' : 'Mark watched'} className="self-stretch" onPress={() => void s.library.markWatched(ids)} />
-      ) : nextEp ? (
-        <Button
-          icon="check"
-          label={`Mark S${nextEp.season} · E${nextEp.episode} watched`}
-          className="self-stretch"
-          onPress={() => {
-            const undo = s.library.markWatchedWithUndo({ ...ids, mediaType: 'episode', season: nextEp.season, episode: nextEp.episode });
-            toast({
-              message: `Marked S${nextEp.season} · E${nextEp.episode} watched`,
-              action: { label: 'Undo', onPress: () => void undo.then((run) => run()) },
-            });
-          }}
-        />
+      {!isShow || nextEp || service ? (
+        <View className="mt-2 flex-row gap-2">
+          {!isShow ? (
+            <Button icon="check" label={state?.playCount ? 'Watched again' : 'Mark watched'} className="flex-1" onPress={() => void s.library.markWatched(ids)} />
+          ) : nextEp ? (
+            <Button icon="check" label={`Mark S${nextEp.season} · E${nextEp.episode} watched`} className="flex-1" onPress={() => toggleEpisode(nextEp)} />
+          ) : null}
+          {service ? (
+            <Button
+              kind="secondary"
+              icon="play"
+              label={isShow && !nextEp ? openInLabel(service) : undefined}
+              accessibilityLabel={openInLabel(service)}
+              className={isShow && !nextEp ? 'flex-1' : undefined}
+              onPress={() => void Linking.openURL(service.url)}
+            />
+          ) : null}
+        </View>
       ) : null}
 
-      <OpenInButton itemKey={key} events={data.events} />
-
-      <Row className="flex-nowrap items-stretch gap-2">
+      <View className="flex-row">
         {tiles.map((a) => (
-          <Card key={a.icon} onPress={a.onPress} selected={a.selected} className="min-w-0 flex-1 items-center gap-1.5 p-2.5">
+          <Pressable
+            key={a.icon}
+            onPress={a.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={a.label}
+            accessibilityState={{ selected: a.selected }}
+            aria-pressed={a.selected}
+            className="min-w-0 flex-1 items-center gap-1.5 px-0.5 py-1.5 active:opacity-70"
+          >
             {a.icon === 'bookmark' ? <StateIcon name="bookmark" on={onWatchlist} color={t.text} /> : <Icon name={a.icon} size={22} color={t.text} />}
-            <Txt variant="sub" tone="muted" numberOfLines={2} center className="text-[12px] leading-4">{a.label}</Txt>
-          </Card>
+            <Txt variant="sub" tone="muted" weight={600} numberOfLines={2} center className="text-[12px] leading-4">{a.label}</Txt>
+          </Pressable>
         ))}
-      </Row>
+      </View>
+
+      {activeSeason != null ? (
+        <>
+          <View className="flex-row items-center gap-3">
+            <View className="-ml-5 min-w-0 flex-1 overflow-hidden pl-5">
+              <Chips active={seasons.indexOf(activeSeason)}>
+                {seasons.map((sn) => (
+                  <Chip key={sn} label={sn === 0 ? 'Specials' : `Season ${sn}`} active={sn === activeSeason} onPress={() => setSeasonSel(sn)} />
+                ))}
+              </Chips>
+            </View>
+            <Txt tone="muted" weight={600} className="text-[14px]">{watchedInSeason} of {airedInSeason.length} aired</Txt>
+          </View>
+          <View className="flex-row flex-wrap gap-1.5">
+            {seasonEpisodes.map((e) => {
+              const done = isDone(e);
+              const next = e === nextEp;
+              return (
+                <Pressable
+                  key={e.episode}
+                  onPress={() => setSheet({ season: e.season, episode: e.episode })}
+                  accessibilityRole="button"
+                  accessibilityLabel={[`Episode ${e.episode}`, e.name, done ? 'watched' : next ? 'next' : aired(e) ? 'not watched' : 'not aired yet'].filter(Boolean).join(', ')}
+                  style={{ width: tileSize, height: tileSize }}
+                  className={cn(
+                    'items-center justify-center rounded-[13px] active:opacity-80',
+                    done ? 'bg-accent' : next ? 'border-2 border-accent bg-accent-soft-strong' : 'border border-border-strong bg-surface',
+                  )}
+                >
+                  <Txt weight={800} tone={done ? 'onAccent' : next ? 'link' : aired(e) ? 'text' : 'muted'} className="text-[16px]">{e.episode}</Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+          {listed.map((e) => {
+            const done = isDone(e);
+            const pct = done ? null : own.find((x) => x.canonicalKey === epKey(e) && x.status === 'in_progress')?.maxProgressPct;
+            const minutes = e.runtime ?? meta?.runtimeMins;
+            const sub = pct ? `${Math.round(100 - pct)}% left` : done ? 'Watched' : aired(e) ? (minutes ? `${minutes} min` : null) : e.airDate ? airDay(e.airDate) : 'No date yet';
+            return (
+              <Card key={e.episode} className="flex-row items-center gap-3.5 p-3">
+                <Pressable
+                  onPress={() => setSheet({ season: e.season, episode: e.episode })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${title} S${e.season} E${e.episode}`}
+                  className="min-w-0 flex-1 flex-row items-center gap-3.5 active:opacity-80"
+                >
+                  <View>
+                    <Still path={e.stillPath} width={116} />
+                    {pct ? (
+                      <View className="absolute bottom-2 left-2 right-2">
+                        <Progress pct={pct} onArt />
+                      </View>
+                    ) : null}
+                  </View>
+                  <View className="min-w-0 flex-1 gap-1">
+                    <Txt variant="headline" numberOfLines={2}>{e.episode}. {e.name ?? 'Episode'}</Txt>
+                    {sub ? <Txt variant="sub" tone={pct ? 'link' : 'muted'} weight={600}>{sub}</Txt> : null}
+                  </View>
+                </Pressable>
+                {aired(e) || done ? (
+                  <Pressable
+                    onPress={() => toggleEpisode(e)}
+                    hitSlop={8}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={`Episode ${e.episode} watched`}
+                    accessibilityState={{ checked: done }}
+                    aria-checked={done}
+                    className={cn('h-[42px] w-[42px] items-center justify-center rounded-full border active:opacity-70', done ? 'border-accent bg-accent' : 'border-border-strong bg-surface-2')}
+                  >
+                    <Icon name="check" size={19} color={done ? t.onAccent : t.text} />
+                  </Pressable>
+                ) : null}
+              </Card>
+            );
+          })}
+          <Row className="gap-2">
+            {allEpisodes || listed.length < seasonEpisodes.length ? (
+              <Button size="sm" kind="secondary" label={allEpisodes ? 'Show fewer' : `All ${seasonEpisodes.length} episodes`} onPress={() => setAllEpisodes(!allEpisodes)} />
+            ) : null}
+            {watchedInSeason < airedInSeason.length ? <Button size="sm" kind="secondary" icon="check" label="Mark season watched" onPress={() => void markSeason(activeSeason)} /> : null}
+          </Row>
+        </>
+      ) : null}
 
       {details?.tagline ? <Txt tone="muted" className="italic">{details.tagline}</Txt> : null}
       {details?.overview ? (
@@ -177,85 +298,6 @@ export default function Item() {
         <Button kind="secondary" icon="play" label="Watch trailer" className="self-stretch" onPress={() => void Linking.openURL(`https://www.youtube.com/watch?v=${details.trailer}`)} />
       ) : null}
 
-      {progress ? (
-        <View className="gap-1.5">
-          <Txt variant="sub" tone="muted">
-            {progress.watched} of {progress.aired} aired · {progress.pct}%
-          </Txt>
-          <Progress pct={progress.pct} height={6} />
-        </View>
-      ) : null}
-
-      {activeSeason != null ? (
-        <>
-          <Chips active={seasons.indexOf(activeSeason)}>
-            {seasons.map((sn) => (
-              <Chip key={sn} label={sn === 0 ? 'Specials' : `Season ${sn}`} active={sn === activeSeason} onPress={() => setSeasonSel(sn)} />
-            ))}
-          </Chips>
-          <Section
-            title={[
-              activeSeason === 0 ? 'Specials' : `Season ${activeSeason}`,
-              (() => {
-                const sp = progress?.seasons.find((x) => x.season === activeSeason);
-                return sp ? `${sp.watched}/${sp.aired} (${sp.pct}%)` : null;
-              })(),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            action="Mark watched"
-            onAction={() => void markSeason(activeSeason)}
-          />
-          <Card padded={false}>
-            {meta!.episodes
-              .filter((e) => e.season === activeSeason)
-              .map((e, i) => {
-                const done = episodeStates.has(`${e.season}:${e.episode}`);
-                const canWatch = aired(e) || done;
-                const sub = epSub(e);
-                return (
-                  <View key={e.episode}>
-                    {i > 0 ? <Divider inset={16} /> : null}
-                    <View className={cn('flex-row items-center gap-3 px-4 py-2.5', !canWatch && 'opacity-50')}>
-                      <Pressable
-                        onPress={() => setSheet({ season: e.season, episode: e.episode })}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${title} S${e.season} E${e.episode}`}
-                        className="flex-1 flex-row items-center gap-3 active:opacity-80"
-                      >
-                        <View className="flex-1 gap-2">
-                          <Row className="flex-nowrap gap-3">
-                            <Still path={e.stillPath} />
-                            <View className="flex-1 gap-0.5">
-                              <Txt variant="headline" numberOfLines={2}>
-                                {e.episode} · {e.name ?? 'Episode'}
-                              </Txt>
-                              {sub ? <Txt variant="sub" tone="muted">{sub}</Txt> : null}
-                            </View>
-                          </Row>
-                          {e.overview ? <Txt variant="sub" tone="muted" numberOfLines={3}>{e.overview}</Txt> : null}
-                        </View>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => toggleEpisode(e)}
-                        disabled={!canWatch}
-                        hitSlop={8}
-                        accessibilityRole="checkbox"
-                        accessibilityLabel={`Episode ${e.episode} watched`}
-                        accessibilityState={{ checked: done, disabled: !canWatch }}
-                        aria-checked={done}
-                        className="active:opacity-70"
-                      >
-                        <StateIcon name="circle" on={done} color={t.muted} />
-                      </Pressable>
-                    </View>
-                  </View>
-                );
-              })}
-          </Card>
-        </>
-      ) : null}
-
       {details && details.crew.length + details.cast.length > 0 ? (
         <>
           <Section title="Cast & crew" />
@@ -263,24 +305,10 @@ export default function Item() {
         </>
       ) : null}
 
-      {details ? (
+      {facts.some(([, value]) => value) ? (
         <>
           <Section title="Details" />
-          <Facts
-            rows={[
-              ['Rating', details.rating ? `${details.rating}/10${details.vote_count ? ` · ${details.vote_count.toLocaleString()} votes` : ''}` : null],
-              ['Rated', details.certification],
-              ['Status', details.status],
-              ['Episodes', isShow && details.episodes ? `${details.episodes} in ${details.seasons ?? 1} season${(details.seasons ?? 1) > 1 ? 's' : ''}` : null],
-              [isShow ? 'Network' : 'Studio', details.companies.filter(Boolean).join(', ')],
-              [isShow ? 'First aired' : 'Released', meta?.releaseDate],
-              ['Last aired', isShow ? details.last_air_date : null],
-              ['Runtime', meta?.runtimeMins ? `${meta.runtimeMins} min` : null],
-              ['Original title', details.original_title && details.original_title !== title ? details.original_title : null],
-              ['Budget', money(details.budget)],
-              ['Box office', money(details.revenue)],
-            ]}
-          />
+          <Facts rows={facts} />
         </>
       ) : null}
 

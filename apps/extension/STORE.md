@@ -14,7 +14,7 @@ After the first Chrome upload, build the web app with:
 - `EXPO_PUBLIC_EXTENSION_URL`: the store page. The app's "Get the extension" button opens it.
 
 A store build works only with the origins it was built for, so a self-hosted server needs its own build
-(see "Using it" in `docs/content/docs/svod.mdx`).
+(see https://scrosync.com/docs/browser-extension).
 
 ## Listing text
 

@@ -1,0 +1,73 @@
+---
+title: "Choose a privacy mode"
+nav: "Privacy modes"
+description: "Hybrid or Strict E2EE: see what the ScroSync server can read in each mode, what stops working, and how to switch between them safely."
+icon: ShieldCheck
+---
+
+ScroSync has two privacy modes. They decide what the server can read. If you are not sure, keep **Hybrid**.
+
+## Compare the modes
+
+| | Hybrid | Strict E2EE |
+| --- | --- | --- |
+| Titles, plays, ratings and lists | The server can read them | Encrypted on your device |
+| Private notes | Encrypted on your device | Encrypted on your device |
+| Streaming services | Yes | Yes |
+| Import and export | Yes | Yes |
+| Plex, Jellyfin, Emby, Stremio, Kodi, mpv | Yes | No |
+| Trakt, SIMKL, AniList | Yes | No |
+| Passphrase | Only to sync notes | Always |
+| Finding titles for new plays | Works at once | Needs your own TMDB token |
+
+E2EE is short for end-to-end encryption. Only your own devices can read what is encrypted. The server stores it, but
+cannot open it.
+
+In both modes, ScroSync never sees the passwords of your streaming services.
+
+## Set a passphrase
+
+You need a passphrase for Strict E2EE, and to sync private notes in Hybrid.
+
+1. Open **You**, then **Settings**, and find **Encryption passphrase**.
+2. Type a passphrase of at least 8 characters.
+3. Tap **Set passphrase**.
+
+On your other devices, type the same passphrase in the same place and tap **Unlock**.
+
+<Callout type="error" title="Nobody can recover your passphrase">
+If you forget it, nobody can open your encrypted data. That includes the people who run the server. Write it down or keep
+it in a password manager.
+</Callout>
+
+## Switch to Strict E2EE
+
+<Callout type="warn">
+Switching removes your links to media servers, Stremio and trackers. If you switch back to Hybrid later, you have to
+connect them again.
+</Callout>
+
+1. Set your passphrase first, or unlock it on this device.
+2. Under **Privacy**, tap **Switch to Strict E2EE**.
+3. On your other devices, enter the same passphrase.
+4. Add a TMDB token, so that ScroSync can still find your titles. See
+   [Get better matches](/docs/guide/match-review#get-better-matches).
+
+## Switch to Hybrid
+
+1. Unlock your passphrase.
+2. Under **Privacy**, tap **Switch to Hybrid**.
+
+The server can now read your titles. Connect your media servers and trackers again if you want to use them.
+
+## If something goes wrong
+
+- **The switch button does not work.** Set or enter your passphrase first.
+- **"Passphrase needed" on Home.** This device does not have your passphrase yet. Tap **Unlock** and enter it.
+- **"Wrong passphrase: it does not decrypt your existing data."** Enter the passphrase that you chose first. Capital
+  letters and spaces count.
+
+## Next
+
+- [Export or delete your data](/docs/guide/your-data)
+- [Link a media server](/docs/guide/media-servers)

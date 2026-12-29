@@ -2,7 +2,7 @@
 # 1. ./scripts/init-env.sh scrosync.example.com   (writes .env with fresh secrets)
 # 2. docker compose up -d
 # Builds both images from this checkout, or pulls them when SCROSYNC_SERVER_IMAGE and SCROSYNC_WEB_IMAGE are set.
-# Behind a reverse proxy you already run: see "Behind your own reverse proxy" in apps/docs/content/docs/self-hosting.mdx.
+# Behind a reverse proxy you already run: see "Behind your own reverse proxy" in apps/docs/content/docs/(self-host)/self-hosting.mdx.
 # docker-compose.hosted.yml is for the paid service only: it turns on billing and the 7-day trial.
 services:
   db:

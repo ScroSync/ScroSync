@@ -1,5 +1,5 @@
 import { Alert, Platform, Share } from 'react-native';
-import { computeStats, parseCanonicalKey, showKeyOf, showProgress, type Ids, type MediaState, type Metadata, type SmartItem } from '@scrosync/core';
+import { computeStats, parseCanonicalKey, showKeyOf, showProgress, type Ids, type MediaState, type Metadata, type SeasonProgress, type ShowProgress, type SmartItem } from '@scrosync/core';
 import type { LibraryData } from '@/storage/ServicesProvider';
 
 /** Shared by Stats and the You summary: full or one-year stats with runtimes and genres per event. */
@@ -71,7 +71,12 @@ export interface Entry extends SmartItem {
   lastWatchedAt: string;
   playCount: number;
   progressPct?: number;
+  /** The season the user is in. */
+  season?: SeasonProgress;
 }
+
+/** Progress in the season of the next episode, or of the last one watched. */
+export const seasonOf = (p: ShowProgress) => p.seasons.find((x) => x.season === (p.next ?? p.lastWatched)?.season);
 
 /** Movies and shows (episodes folded into their show) for Library and smart lists. */
 export function libraryEntries(data: LibraryData, today: string): Entry[] {
@@ -94,9 +99,11 @@ export function libraryEntries(data: LibraryData, today: string): Entry[] {
     const eps = (episodes.get(key) ?? []).filter((e) => e.status === 'completed');
     let status = st?.status ?? null;
     let progressPct: number | undefined;
+    let season: SeasonProgress | undefined;
     if (p.kind === 'show' && eps.length > 0) {
       const prog = meta ? showProgress(meta.episodes, new Set(eps.map((e) => `${e.season}:${e.episode}`)), { today }) : null;
       progressPct = prog?.pct;
+      season = prog ? seasonOf(prog) : undefined;
       // A deliberate show-level choice (watchlist excluded: watching an episode moves it on) wins over derived progress.
       if (status == null || status === 'plan_to_watch') status = prog && prog.aired > 0 && prog.watched >= prog.aired ? 'completed' : 'in_progress';
     }
@@ -116,6 +123,7 @@ export function libraryEntries(data: LibraryData, today: string): Entry[] {
       genres: meta?.genres ?? [],
       year: meta?.releaseDate ? Number(meta.releaseDate.slice(0, 4)) : null,
       ...(progressPct != null ? { progressPct } : {}),
+      ...(season ? { season } : {}),
     });
   }
   return out.sort((a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt));

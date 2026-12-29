@@ -3,7 +3,7 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
-    "build": "next build && cp -R out/llms.mdx/docs/. out/docs/",
+    "build": "next build && cp -R out/llms.mdx/. out/ && rm -rf out/llms.mdx",
     "dev": "next dev",
     "typecheck": "next typegen && tsc --noEmit"
   },
@@ -11,6 +11,7 @@
     "fumadocs-core": "17.0.3",
     "fumadocs-mdx": "16.1.6",
     "fumadocs-ui": "17.0.3",
+    "lucide-react": "^1.96.0",
     "next": "16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

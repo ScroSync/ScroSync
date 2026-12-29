@@ -1,0 +1,19 @@
+appId: dev.scrosync.app
+name: Close the keyboard
+---
+# iOS has no reliable hideKeyboard, so tap the page title. The keyboard can still be moving after inputText,
+# and a tap in that moment does nothing: wait first, then tap twice. A tap with no keyboard open is harmless.
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "ScroSync"
+          repeat: 2
+          delay: 800

@@ -1,6 +1,6 @@
-import type { MediaState } from '@scrosync/core';
+import { showProgress, type MediaState } from '@scrosync/core';
 import { expect, it } from 'vitest';
-import { halfWatched, playsByMonth } from '../lib/media';
+import { halfWatched, playsByMonth, seasonOf } from '../lib/media';
 
 const state = (canonicalKey: string, over: Partial<MediaState> = {}) =>
   ({ canonicalKey, status: 'in_progress', maxProgressPct: 40, lastWatchedAt: '2026-01-01T00:00:00Z', ...over }) as MediaState;
@@ -29,4 +29,13 @@ it('leaves out half-watched titles the user dropped or hid', () => {
 
 it('adds up plays per month, over all years', () => {
   expect(playsByMonth({ '2025-01-31': 1, '2026-01-02': 2, '2026-12-31': 4 })).toEqual([3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4]);
+});
+
+it('counts the season of the next episode, or of the last one once a show is finished', () => {
+  const episodes = [1, 2].flatMap((season) => [1, 2, 3].map((episode) => ({ season, episode, airDate: '2026-01-01' })));
+  const of = (...watched: string[]) => seasonOf(showProgress(episodes, new Set(watched), { today: '2026-06-01' }));
+  expect(of('1:1')).toMatchObject({ season: 1, watched: 1, aired: 3 });
+  expect(of('1:1', '1:2', '1:3')).toMatchObject({ season: 2, watched: 0, aired: 3 });
+  expect(of('1:1', '1:2', '1:3', '2:1', '2:2', '2:3')).toMatchObject({ season: 2, watched: 3, aired: 3 });
+  expect(of()).toBeUndefined();
 });

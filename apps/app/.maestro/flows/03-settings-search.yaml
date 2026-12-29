@@ -24,7 +24,7 @@ tags:
 - assertVisible: "Settings"
 - scrollUntilVisible:
     element:
-      text: "Appearance"
+      id: "segment-Light"
     direction: DOWN
 - tapOn:
     id: "segment-Light"
