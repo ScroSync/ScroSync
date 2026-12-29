@@ -48,6 +48,8 @@ logging:
     org.flywaydb: ERROR
 
 scrosync:
+  # Commit of a published image, shown by /healthz. Empty in other builds.
+  revision: ${SCROSYNC_REVISION:}
   # Hosted-only billing. Leave false for self-hosted deployments (all /api/v1/billing/* endpoints then 404).
   hosted: ${SCROSYNC_HOSTED:false}
   # Public address of the app. Reset links point here, never at the Host header of the request.

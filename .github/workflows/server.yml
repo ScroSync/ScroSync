@@ -1,0 +1,48 @@
+# Publishes the image of api.scrosync.com after a merge to main that changes the server. The machine behind that address
+# fetches it by itself, see deploy/server/update.sh. arm64 only, like that machine: images.yml makes the releases.
+name: Server
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/server/**
+      - .github/workflows/server.yml
+      - '!apps/server/src/test/**'
+permissions:
+  contents: read
+concurrency: server # one at a time; never cut off while it publishes
+jobs:
+  publish:
+    if: github.repository == 'scrosync/scrosync' # not in forks
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/scrosync/scrosync-server:main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
+      # The JVM tests cannot see a class the native image left out, so run this very image before it goes live.
+      - name: Build and test
+        run: bun run e2e:stack
+      - name: Push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag scrosync-server:e2e "$IMAGE"
+          docker push "$IMAGE"
+      - name: Wait until api.scrosync.com runs it
+        run: |
+          for _ in {1..40}; do
+            if curl -fsS --max-time 10 https://api.scrosync.com/healthz | grep -F "$GITHUB_SHA"; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::api.scrosync.com does not run $GITHUB_SHA. On the machine: journalctl -u scrosync-update"
+          exit 1

@@ -29,7 +29,10 @@ services:
       start_period: 5s
 
   server:
-    build: apps/server
+    build:
+      context: apps/server
+      args:
+        REVISION: ${GITHUB_SHA:-}
     image: scrosync-server:e2e
     depends_on:
       db:
