@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
-import { Image } from 'expo-image';
+import { useId, type ReactNode } from 'react';
+import { Image } from './Image';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { cn } from '@/lib/cn';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './Text';
@@ -20,7 +21,7 @@ export function Card({ children, className, tone = 'surface', padded = true, onP
   selected?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const classes = cn(
-    'overflow-hidden rounded-card',
+    'overflow-hidden rounded-card border border-border-strong',
     padded && 'gap-2.5 p-4',
     CARD_TONE[tone],
     className,
@@ -41,7 +42,7 @@ const TILE_BG: Record<TileTone, string> = {
   accent: 'bg-accent',
   good: 'bg-good',
   danger: 'bg-danger',
-  muted: 'bg-surface-2',
+  muted: 'bg-tile-gray',
   red: 'bg-tile-red',
   blue: 'bg-tile-blue',
   green: 'bg-tile-green',
@@ -56,21 +57,22 @@ export function ListRow({ title, sub, icon, tile = 'accent', right, onPress, des
 }) {
   const t = useTheme();
   const tileFg: Record<TileTone, string> = {
-    accent: t.onAccent,
-    good: t.bg,
-    danger: t.bg,
+    accent: t.link,
+    good: t.good,
+    danger: t.danger,
     muted: t.text,
-    red: '#FFFFFF',
-    blue: '#FFFFFF',
-    green: '#FFFFFF',
-    orange: '#FFFFFF',
-    gray: '#FFFFFF',
-    violet: '#FFFFFF',
+    red: t.tileRed,
+    blue: t.tileBlue,
+    green: t.tileGreen,
+    orange: t.tileOrange,
+    gray: t.muted,
+    violet: t.tileViolet,
   };
   const content = (
     <>
       {icon ? (
-        <View className={`h-[30px] w-[30px] items-center justify-center rounded-lg ${TILE_BG[tile]}`}>
+        <View className="h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-lg">
+          <View className={`absolute inset-0 opacity-20 ${TILE_BG[tile]}`} />
           <Icon name={icon} size={18} color={tileFg[tile]} strokeWidth={2.2} />
         </View>
       ) : null}
@@ -96,16 +98,28 @@ export function ListRow({ title, sub, icon, tile = 'accent', right, onPress, des
   );
 }
 
-export function Progress({ pct, height = 4 }: { pct: number; height?: number }) {
+export function Progress({ pct, height = 4, onArt }: { pct: number; height?: number; onArt?: boolean }) {
   const v = Math.min(100, Math.max(0, pct));
   return (
     <View
-      className="w-full overflow-hidden bg-border"
+      className={cn('w-full overflow-hidden', onArt ? 'bg-[#FFFFFF4D]' : 'bg-track')}
       style={{ height, borderRadius: height / 2 }}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(v) }}
     >
       <View className="h-full rounded-full bg-accent" style={{ width: `${v}%` }} />
+    </View>
+  );
+}
+
+/** One segment per aired episode of a season. A long season gets a plain bar, because its segments would be too thin to see. */
+export function Ticks({ watched, aired }: { watched: number; aired: number }) {
+  if (aired > 13) return <Progress pct={(watched * 100) / aired} />;
+  return (
+    <View className="flex-row gap-[3px]" accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: aired, now: watched }}>
+      {Array.from({ length: aired }, (_, i) => (
+        <View key={i} className={cn('h-1 flex-1 rounded-full', i < watched ? 'bg-accent' : 'bg-track')} />
+      ))}
     </View>
   );
 }
@@ -130,9 +144,41 @@ export function Badge({ label, tone = 'accent' }: { label: string; tone?: BadgeT
   );
 }
 
-export function posterUri(path: string | null | undefined, size: 'w185' | 'w300' | 'w500' | 'w780' = 'w185') {
+export function posterUri(path: string | null | undefined, size: 'w185' | 'w300' | 'w500' | 'w780' | 'w1280' = 'w185') {
   if (!path) return null;
   return path.startsWith('https://') ? path : `https://image.tmdb.org/t/p/${size}${path}`;
+}
+
+/** Fills its parent with `color`, from top to bottom. Each stop is [offset, opacity]. */
+export function Fade({ color, stops }: { color: string; stops: [number, number][] }) {
+  const id = useId(); // a gradient of the same name on a hidden screen would be used instead, and draw nothing
+  return (
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          {stops.map(([offset, opacity]) => <Stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />)}
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
+/** Light in the colours of a poster behind the top of a screen, or in amber without one. It stays while the page scrolls. */
+export function Glow({ path }: { path: string | null }) {
+  const t = useTheme();
+  const uri = posterUri(path);
+  const dark = t.mode === 'dark';
+  return (
+    <View pointerEvents="none" className="absolute left-0 right-0 top-0 h-[480px] overflow-hidden" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {uri ? (
+        <Image source={{ uri }} blurRadius={40} className="absolute -left-10 -right-10 -top-10 bottom-0" style={{ opacity: dark ? 0.42 : 0.16 }} contentFit="cover" cachePolicy="memory-disk" />
+      ) : (
+        <View className="absolute inset-0 bg-accent" style={{ opacity: dark ? 0.1 : 0.14 }} />
+      )}
+      <Fade color={t.bg} stops={[[0, 0.2], [1, 1]]} />
+    </View>
+  );
 }
 
 export function Avatar({ name, size = 40, path }: { name: string; size?: number; path?: string | null }) {

@@ -10,7 +10,7 @@
  *   bun scripts/e2e-mobile.mjs [--platform ios|android] [--device <udid>] [--server-url <url>] [--api-url <url>]
  *
  * The app must already be installed on a booted simulator/emulator, Metro must be serving it, and the
- * ScroSync server must be running. See apps/docs/content/docs/mobile-e2e.mdx.
+ * ScroSync server must be running. See apps/docs/content/docs/(contribute)/mobile-e2e.mdx.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -46,7 +46,7 @@ const serverUrl = trimUrl(args['server-url'] ?? process.env.E2E_SERVER_URL ?? (p
 const apiUrl = trimUrl(args['api-url'] ?? process.env.E2E_API_URL ?? serverUrl.replace('10.0.2.2', '127.0.0.1'));
 const device = args.device ?? process.env.E2E_DEVICE_ID;
 const password = process.env.E2E_PASSWORD ?? 'correct horse battery';
-const email = process.env.E2E_EMAIL ?? `e2e-${Date.now()}@test.scrosync.dev`;
+const email = process.env.E2E_EMAIL ?? `e2e-${Date.now()}-${process.pid}@test.scrosync.dev`;
 const homeMaestro = path.join(os.homedir(), '.maestro', 'bin', 'maestro');
 const maestro = args.maestro ?? process.env.MAESTRO_BIN ?? (fs.existsSync(homeMaestro) ? homeMaestro : 'maestro');
 

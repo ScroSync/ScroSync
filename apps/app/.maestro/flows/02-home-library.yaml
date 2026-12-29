@@ -16,8 +16,14 @@ tags:
 - assertVisible: "Lists"
 - assertVisible:
     id: "library-item-show:tmdb:1399"
-- assertVisible:
-    id: "library-item-show:tmdb:95396"
+# Each status has its own row, so this one may be further down.
+- scrollUntilVisible:
+    element:
+      id: "library-item-show:tmdb:95396"
+- scrollUntilVisible:
+    element:
+      id: "segment-Movies"
+    direction: UP
 - tapOn:
     id: "segment-Movies"
 - extendedWaitUntil:

@@ -4,8 +4,9 @@ import { router, useFocusEffect } from 'expo-router';
 import type { BillingStatus } from '@scrosync/core';
 import { Avatar, Card, Divider, ListRow, Screen, Section, Txt } from '@/components/ui';
 import { fetchBillingStatus, statusSummary } from '@/lib/billing';
+import { cn } from '@/lib/cn';
 import { SPONSORS_URL } from '@/lib/links';
-import { statsOf } from '@/lib/media';
+import { playsByMonth, statsOf } from '@/lib/media';
 import { today, timeZone, useLibrary, useLive, useServices } from '@/storage/ServicesProvider';
 
 function syncedAgo(iso: string | null | undefined, now: number): string {
@@ -53,8 +54,9 @@ export default function You() {
     ['episodes', stats ? String(stats.episodes) : '–'],
     ['streak', stats ? `${stats.currentDailyStreak} days` : '–'],
   ];
+  const months = stats ? playsByMonth(stats.heatmap) : [];
   return (
-    <Screen title="You" actions={[{ icon: 'settings', label: 'Settings', onPress: () => router.push('/settings') }]}>
+    <Screen glow={null} title="You" actions={[{ icon: 'settings', label: 'Settings', onPress: () => router.push('/settings') }]}>
       <View className="flex-row items-center gap-3 px-1">
         <Avatar name={account ?? '?'} size={48} />
         <View className="flex-1 gap-0.5">
@@ -66,14 +68,22 @@ export default function You() {
         </View>
       </View>
       <Section title="Your stats" action="See all" onAction={() => router.push('/stats')} />
-      <View className="flex-row gap-3">
-        {summary.map(([label, value]) => (
-          <Card key={label} className="flex-1 gap-0.5">
-            <Txt variant="section" weight={800} className="text-[24px]">{value}</Txt>
-            <Txt variant="sub" tone="muted">{label}</Txt>
-          </Card>
-        ))}
-      </View>
+      <Card className="gap-4">
+        <View className="flex-row gap-3">
+          {summary.map(([label, value]) => (
+            <View key={label} className="flex-1 gap-0.5">
+              <Txt variant="section" numberOfLines={1} className="text-[24px] leading-[30px]">{value}</Txt>
+              <Txt variant="sub" tone="muted">{label}</Txt>
+            </View>
+          ))}
+        </View>
+        {/* Decorative: Stats has the same bars with their months and numbers. */}
+        <View className="h-10 flex-row items-end gap-1.5" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+          {months.map((n, i) => (
+            <View key={i} style={{ height: Math.max(3, (n / Math.max(1, ...months)) * 40) }} className={cn('flex-1 rounded-md', i === new Date().getMonth() ? 'bg-accent' : 'bg-accent-muted')} />
+          ))}
+        </View>
+      </Card>
       <Card padded={false}>
         <ListRow title="Streaming services" icon="tv" tile="red" right="chevron" onPress={() => router.push('/providers')} />
         <Divider inset={58} />
@@ -83,9 +93,10 @@ export default function You() {
         <Divider inset={58} />
         <ListRow
           title="Match review"
+          sub={review ? `${review} title${review === 1 ? '' : 's'} to check` : null}
           icon="inbox"
           tile="orange"
-          right={review && review > 0 ? String(review) : 'chevron'}
+          right="chevron"
           onPress={() => router.push('/review')}
         />
         <Divider inset={58} />

@@ -267,7 +267,7 @@ const tvmaze = (path: string) =>
   });
 
 async function tvmazeShow(imdb: string | null, tvdb: number | null, tvmazeId?: string | null): Promise<Json | null> {
-  const byId = (id: number | string) => tvmaze(`/shows/${id}?embed[]=episodes&embed[]=nextepisode`);
+  const byId = (id: number | string) => tvmaze(`/shows/${id}?embed[]=episodes&embed[]=nextepisode&embed[]=images`);
   if (tvmazeId && /^\d+$/.test(tvmazeId)) {
     const show = await byId(tvmazeId);
     if (show) return show;
@@ -349,6 +349,7 @@ async function openMetadata(tmdbId: number, mediaType: 'movie' | 'tv'): Promise<
     tvdbId,
     title: firstNonNull(title, text(show, 'name')),
     posterPath: text(show.image, 'medium'),
+    backdropPath: text((show._embedded?.images ?? []).find((i: Json) => i.type === 'background')?.resolutions?.original, 'url'),
     runtimeMins: firstNonNull(integer(show, 'runtime'), integer(show, 'averageRuntime')),
     releaseDate: firstNonNull(text(show, 'premiered'), premiered),
     genres: (show.genres ?? []).map(String).filter(Boolean),
@@ -383,6 +384,7 @@ async function tmdbMetadata(token: string, id: number, mediaType: 'movie' | 'tv'
       tvdbId: integer(m.external_ids, 'tvdb_id'),
       title: text(m, 'title'),
       posterPath: text(m, 'poster_path'),
+      backdropPath: text(m, 'backdrop_path'),
       runtimeMins: integer(m, 'runtime'),
       releaseDate: text(m, 'release_date'),
       genres: tmdbGenres(m),
@@ -449,6 +451,7 @@ async function tmdbMetadata(token: string, id: number, mediaType: 'movie' | 'tv'
     tvdbId: integer(show.external_ids, 'tvdb_id'),
     title: text(show, 'name'),
     posterPath: text(show, 'poster_path'),
+    backdropPath: text(show, 'backdrop_path'),
     runtimeMins: Array.isArray(runTimes) && runTimes.length ? Number(runTimes[0]) : null,
     releaseDate: text(show, 'first_air_date'),
     genres: tmdbGenres(show),

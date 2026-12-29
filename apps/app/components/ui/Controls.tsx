@@ -9,14 +9,15 @@ import { Icon, type IconName } from './Icon';
 import { Txt } from './Text';
 import { useTheme } from './theme';
 
-type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'outline' | 'danger';
+type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'outline' | 'danger' | 'glass';
 
 const BUTTON_BG: Record<ButtonKind, string> = {
   primary: 'bg-accent',
   danger: 'bg-danger',
-  secondary: 'bg-surface-2',
+  secondary: 'bg-surface-2 border border-border-strong',
   ghost: 'bg-transparent',
   outline: 'bg-transparent border border-border',
+  glass: 'bg-[#FFFFFF26] border border-[#FFFFFF33]',
 };
 
 const BUTTON_TONE = {
@@ -25,15 +26,16 @@ const BUTTON_TONE = {
   secondary: 'text',
   ghost: 'link',
   outline: 'link',
+  glass: 'white',
 } as const;
 
-/** `plain` is the pre-overhaul name for `outline`. No label = round icon button. */
+/** No label = round icon button. `glass` is for buttons on artwork. */
 export function Button({ label, onPress, kind = 'primary', size, icon, disabled, busy, className, style, accessibilityLabel, testID }: {
   label?: string; onPress: () => void; kind?: ButtonKind; size?: 'md' | 'sm'; icon?: IconName; disabled?: boolean; busy?: boolean;
   className?: string; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; testID?: string;
 }) {
   const t = useTheme();
-  const fg = { primary: t.onAccent, danger: t.onDanger, secondary: t.text, ghost: t.link, outline: t.link }[kind];
+  const fg = { primary: t.onAccent, danger: t.onDanger, secondary: t.text, ghost: t.link, outline: t.link, glass: '#FFFFFF' }[kind];
   const sizeClass = size === 'sm' ? (label ? 'h-9 min-w-9 px-3.5' : 'h-9 w-9') : (label ? 'h-[52px] min-w-[52px] px-5' : 'h-[52px] w-[52px]');
   const classes = cn(
     'flex-row items-center justify-center gap-1.5 rounded-pill active:opacity-80',
@@ -53,8 +55,8 @@ export function Button({ label, onPress, kind = 'primary', size, icon, disabled,
       style={style}
       className={classes}
     >
-      {busy ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={size === 'sm' ? 18 : 20} color={fg} /> : null}
-      {label ? <Txt tone={BUTTON_TONE[kind]} weight={700} className={size === 'sm' ? 'text-[14px]' : 'text-[16px]'}>{label}</Txt> : null}
+      {busy ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={size === 'sm' ? 18 : 20} color={fg} fill={icon === 'play'} /> : null}
+      {label ? <Txt tone={BUTTON_TONE[kind]} weight={700} center numberOfLines={size === 'sm' ? 1 : 2} className={cn('shrink', size === 'sm' ? 'text-[14px]' : 'text-[16px]')}>{label}</Txt> : null}
     </Pressable>
   );
 }
@@ -68,7 +70,7 @@ export function Chip({ label, active, onPress, accessibilityLabel }: { label: st
       accessibilityState={{ selected: !!active }}
       aria-pressed={!!active}
       onPress={onPress}
-      className={cn('h-8 justify-center rounded-pill px-3.5 active:opacity-80', active ? 'bg-accent' : 'bg-surface-2')}
+      className={cn('h-9 justify-center rounded-pill border px-3.5 active:opacity-80', active ? 'border-accent bg-accent' : 'border-border-strong bg-surface-2')}
     >
       <Txt weight={active ? 700 : 500} tone={active ? 'onAccent' : 'text'} className="text-[14px]">{label}</Txt>
     </Pressable>
@@ -167,7 +169,7 @@ export function Rating({ value, onChange }: { value: number | null | undefined; 
 
 export function Segmented({ items, value, onChange }: { items: string[]; value: number; onChange: (i: number) => void }) {
   return (
-    <View className="h-9 flex-row rounded-pill bg-surface-2 p-[3px]" accessibilityRole="tablist">
+    <View className="h-[42px] flex-row rounded-pill border border-border-strong bg-surface p-[3px]" accessibilityRole="tablist">
       {items.map((it, i) => {
         const on = i === value;
         return (
@@ -177,7 +179,7 @@ export function Segmented({ items, value, onChange }: { items: string[]; value: 
             onPress={() => onChange(i)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            className={cn('flex-1 items-center justify-center rounded-pill px-1 active:opacity-80', on && 'bg-segment-active')}
+            className={cn('flex-1 items-center justify-center rounded-pill px-1 active:opacity-80', on && 'bg-track')}
           >
             <Txt weight={on ? 700 : 500} tone={on ? 'text' : 'muted'} numberOfLines={1} className="text-[14px]">{it}</Txt>
           </Pressable>
