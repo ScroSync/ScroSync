@@ -1,19 +1,19 @@
 <p align="center">
-  <img src="apps/web/app/icon.svg" width="72" height="72" alt="">
+  <img src=".github/banner.webp" alt="ScroSync. One watch history. Every screen. iPhone, Android and web.">
 </p>
 <h1 align="center">ScroSync</h1>
-<p align="center"><strong>One watch history. Every screen.</strong></p>
+<p align="center"><strong>Open source watch history for your streaming services, media servers and players</strong></p>
 <p align="center">
-  <a href="apps/docs/content/docs/index.mdx">Docs</a> ·
-  <a href="apps/docs/content/docs/self-hosting.mdx">Self-host</a> ·
+  <a href="https://scrosync.com/docs">Docs</a> ·
+  <a href="https://scrosync.com/docs/self-hosting">Self-host</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
 
 <p align="center">
-  <img src="apps/web/assets/shots/home.webp" width="220" alt="Home: the next episode to watch tonight and what airs this week">
-  <img src="apps/web/assets/shots/show.webp" width="220" alt="A show page with the next episode and where to watch it">
-  <img src="apps/web/assets/shots/stats.webp" width="220" alt="Stats: hours watched, streaks and top genres">
+  <img src="apps/docs/public/screens/library.webp" width="220" alt="Library: the show you watched last, then a row of posters for each status">
+  <img src="apps/docs/public/screens/stats.webp" width="220" alt="Stats: hours watched, streaks and top genres">
+  <img src="apps/docs/public/screens/calendar.webp" width="220" alt="Calendar: the next episodes of your shows, by day">
 </p>
 
 ## Why
@@ -44,7 +44,7 @@ docker compose up -d                         # gets an HTTPS certificate for tha
 ```
 
 The first start builds the server, which needs 8 GB of memory; prebuilt images from a release skip that. Already running
-a reverse proxy? See [Self-hosting](apps/docs/content/docs/self-hosting.mdx).
+a reverse proxy? See [Self-hosting](https://scrosync.com/docs/self-hosting).
 
 ## Contributing
 

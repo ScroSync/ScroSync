@@ -10,10 +10,11 @@ the marketing site implementation lives in [`apps/web`](apps/web).
 - **Tagline:** One watch history. Every screen.
 - **Direction:** Cinema Dark — near-black canvas, poster-first, one amber accent.
 - **Type:** Manrope everywhere (400–800). JetBrains Mono for code snippets.
-- **Shape:** Cards 24 px radius, controls/chips pill, posters 16 px, 8 px grid.
+- **Shape:** Cards 24 px radius, controls/chips pill, posters 14 px, 8 px grid.
 - **Logo:** play button cut into three rows (FigCraft Logo page, option E), ink on amber. Every icon file is made from it.
 - **Iconography:** Lucide, 2.0 px stroke (2.4 active).
 - **Motion:** Quiet. Hover states, scroll reveals and short feedback on something the user just did; no decorative animation.
+  The landing page may also tell a story while the visitor scrolls: see "Landing page".
 
 ### Colour tokens
 
@@ -25,6 +26,7 @@ the marketing site implementation lives in [`apps/web`](apps/web).
 | `text` | `#F4F4F5` | `#141416` |
 | `muted` | `#9A9AA3` | `#6A6A72` |
 | `border` | `#2A2A31` | `#E2E0DA` |
+| `track` | `#3A3A43` | `#DAD8D1` |
 | `accent` | `#F5B841` | `#F2B33D` |
 | `onAccent` | `#1A1200` | `#1A1200` |
 | `link` | `#F5B841` | `#A86A00` |
@@ -46,18 +48,40 @@ the marketing site implementation lives in [`apps/web`](apps/web).
 
 ## Landing page
 
-The landing page in `apps/web` is ahead of the FigCraft boards `L1 · Desktop landing` and `L2 · Mobile landing`. The code
-is the current design; redraw the boards from it before using them again. What changed:
+The code in `apps/web` is the current design. Its board is the R8 landing in `design/figcraft/refined-options.figcraft`;
+the older boards `L1 · Desktop landing` and `L2 · Mobile landing` are out of date.
 
-- Screenshots of the real app replace the drawn phones. They live in `apps/web/assets/shots` and show an invented
-  library: never use real titles or a real account.
-- No small labels above headings, no numbered cards, no icon cards. Sections are divided by lines and by `surface`.
+- The phones show an invented library: never use real titles or a real account. The images in `apps/web/assets/shots`
+  and `apps/docs/public/screens` are pictures of the real app, taken by `design/figcraft/app_shots.ts`. Take them again
+  when a screen changes. The status bar and the parts that stay in place while a page scrolls are drawn by
+  `site_assets.py`.
+- The banner in the README (`.github/banner.webp`) and the share image (`apps/web/app/opengraph-image.png`) are FigCraft
+  boards made by `design/figcraft/banners.py`. They name the platforms, never a streaming service.
+- No small labels above headings and no numbered cards. Sections are divided by lines and by `surface`. Lists and tables
+  sit on a raised card with a 1 px light edge; a soft light in the colour of the artwork sits behind each phone.
+- Scroll animation is CSS only (`apps/web/app/motion.css`): `animation-timeline`, behind `@supports` and
+  `prefers-reduced-motion`. A browser without it shows the finished page. It follows the scrollbar, so everything plays
+  forwards on the way down and backwards on the way up: blocks arrive from below and leave at the top. Each section is a
+  sheet with round upper corners that slides over the one before it, which sinks back and dims.
+- "Who ScroSync is for" (`PEOPLE` in `page.tsx`) names what each group gets today and links to the guide that starts it.
 - Every claim is something the app does today. `SERVICES` and `SYNC` in `apps/web/app/page.tsx` must match
-  `apps/docs/content/docs/svod.mdx` and `apps/docs/content/docs/integrations.mdx`.
+  `(use)/streaming-services.mdx` and `(self-host)/integrations.mdx` in `apps/docs/content/docs`.
 - Prices are in `apps/web/lib/site.ts`. Addresses, the legal name and the contact address come from the environment
   (`apps/web/.env.example`); the production build stops when one is missing.
 
+## Documentation site
+
+`apps/docs` is Fumadocs with the notebook layout (a top bar with tabs), dark first, in the colours above. Each tab is a
+folder in `content/docs` that does not show in the address: `(use)`, `(self-host)` and `(contribute)`. The user guide is
+in `(use)/guide`: one job per page, steps with amber numbers, plain words. The tutorial videos are HyperFrames
+compositions in `apps/docs/tutorials`; `render.sh` writes them to `public/tutorials`, and the production build stops when
+one is missing.
+
 ## App UI spec
+
+Artwork leads. Home is a row of posters under one wide picture; a show opens with its poster in front of its picture;
+Library starts with what you watched last, then one row of posters for each status. One small bar or numbered tile stands
+for one episode: amber is watched. The top of a screen takes the light of its artwork.
 
 The app screen contract (`SPEC.md`) and approved decisions (`DECISIONS.md`) live in the private design repository.
 

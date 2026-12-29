@@ -180,6 +180,8 @@ export const MetadataSchema = z.object({
   tvdbId: z.number().nullish(),
   title: z.string().nullish(),
   posterPath: z.string().nullish(),
+  /** Wide artwork without lettering. */
+  backdropPath: z.string().nullish(),
   runtimeMins: z.number().nullish(),
   releaseDate: z.string().nullish(),
   genres: z.array(z.string()).default([]),
