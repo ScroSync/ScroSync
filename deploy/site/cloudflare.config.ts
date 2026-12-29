@@ -1,4 +1,4 @@
-// Static files only. `cf deploy out` in this folder uploads what build.sh made; see build.sh.
+// Static files only. `bunx cf deploy out` in this folder uploads what build.sh made; see build.sh.
 export default {
   worker: {
     name: 'scrosync-site',

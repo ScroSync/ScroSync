@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds the landing page, the docs (/docs) and the web app (/app) as plain files for one domain, in deploy/site/out.
-# Usage: deploy/site/build.sh example.com, then deploy: cd deploy/site && cf deploy out
+# Usage: deploy/site/build.sh example.com, then deploy: cd deploy/site && bun install && bunx cf deploy out
+# .github/workflows/site.yml does both for scrosync.com after a merge to main.
 # The API is expected at https://api.<domain>. The legal name and the contact address of the landing page come from
 # the environment or from apps/web/.env.local.
 set -eu
