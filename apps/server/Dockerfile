@@ -24,6 +24,10 @@ WORKDIR /app
 COPY --from=build /tmp/libz.so.1 /usr/lib64/libz.so.1
 ENV LD_LIBRARY_PATH=/usr/lib64
 COPY --from=build /src/build/native/nativeCompile/scrosync-server /app/scrosync-server
+# Commit of a published image. deploy/server/update.sh compares the label.
+ARG REVISION=
+ENV SCROSYNC_REVISION=$REVISION
+LABEL org.opencontainers.image.title=scrosync-server org.opencontainers.image.revision=$REVISION
 ENV PORT=8080
 EXPOSE 8080
 USER nonroot:nonroot

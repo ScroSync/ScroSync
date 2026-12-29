@@ -1,0 +1,12 @@
+# Install: sudo cp deploy/server/scrosync-update.* /etc/systemd/system/ && sudo systemctl enable --now scrosync-update.timer
+[Unit]
+Description=Start the newest published ScroSync API server
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+StateDirectory=scrosync-update
+StateDirectoryMode=0700
+ExecStart=/home/ubuntu/scrosync/deploy/server/update.sh
