@@ -22,6 +22,6 @@ export const SPONSORS_URL = url(process.env.NEXT_PUBLIC_GITHUB_SPONSORS_URL);
 /** Hosted prices on the web. Change them together with the Dodo Payments products. */
 export const PRICES = {
   monthly: { usd: '$1.50', inr: '₹149' },
-  annual: { usd: '$10', inr: '₹899' },
+  annual: { usd: '$10', inr: '₹899', perMonth: '$0.83' },
   lifetime: { usd: '$59', inr: '₹4,999' },
 } as const;

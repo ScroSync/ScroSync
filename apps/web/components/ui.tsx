@@ -1,5 +1,7 @@
+import { Icon } from './icon';
+
 const VARIANTS = {
-  primary: 'bg-accent text-onaccent hover:bg-[#ffc95a]',
+  primary: 'bg-accent text-onaccent shadow-[0_10px_30px_rgba(245,184,65,0.22)] hover:bg-[#ffc95a]',
   outline: 'border border-white/20 text-text hover:border-white/45 hover:bg-white/5',
 };
 const SIZES = { md: 'min-h-13 px-7 py-3 text-base', sm: 'min-h-11 px-5 py-2 text-[15px]' };
@@ -29,19 +31,21 @@ export function TextLink({ href, children }: { href: string; children: React.Rea
   );
 }
 
-/** One question per row. Works without scripts. */
+export const card = 'rounded-[28px] border border-white/7 bg-linear-to-b from-[#1d1d22] to-[#151519] shadow-[0_10px_26px_rgba(0,0,0,0.35)]';
+
+/** One question per row, the first one open. Works without scripts. */
 export function Faq({ items }: { items: { q: string; a: React.ReactNode }[] }) {
   return (
-    <div className="divide-y divide-border border-y border-border">
-      {items.map(({ q, a }) => (
-        <details key={q} className="group">
-          <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-4 text-lg font-bold focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+    <div className={`divide-y divide-white/7 px-5 sm:px-8 ${card}`}>
+      {items.map(({ q, a }, i) => (
+        <details key={q} className="faq group" open={i === 0}>
+          <summary className="flex min-h-[74px] cursor-pointer list-none items-center justify-between gap-5 py-4 text-lg font-bold focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
             {q}
-            <span aria-hidden className="text-2xl leading-none font-medium text-muted transition-transform group-open:rotate-45 motion-reduce:transition-none">
-              +
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/7 transition-[background-color,color,rotate] group-open:rotate-45 group-open:bg-accent group-open:text-onaccent motion-reduce:transition-none">
+              <Icon name="plus" size={18} strokeWidth={2.4} />
             </span>
           </summary>
-          <div className="max-w-[62ch] space-y-3 pb-6 leading-7 text-muted">{a}</div>
+          <div className="max-w-[62ch] space-y-3 pb-7 leading-7 text-muted">{a}</div>
         </details>
       ))}
     </div>

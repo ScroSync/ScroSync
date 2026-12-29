@@ -8,15 +8,17 @@ const manrope = Manrope({
   variable: '--font-manrope',
 });
 
-const title = 'ScroSync: one watch history for every screen';
+const title = 'ScroSync: Netflix, Plex and Trakt watch history in one app';
 const description =
-  'See what you watched on Netflix, Prime Video, JioHotstar, Apple TV+, Crunchyroll and YouTube in one library. In sync with Plex, Jellyfin, Emby, Stremio and Trakt. 7 days free, or self-host it.';
+  'ScroSync is an open source app that keeps your Netflix, Prime Video, JioHotstar and YouTube history in one library, in sync with Plex, Jellyfin and Trakt.';
 
 export const metadata: Metadata = {
   metadataBase: SITE_URL ? new URL(SITE_URL) : undefined,
   title: { default: title, template: '%s | ScroSync' },
   description,
-  openGraph: { type: 'website', siteName: 'ScroSync', title, description },
+  // './' is the address of each page. Without a title here, every page shares its own title and description.
+  alternates: { canonical: './' },
+  openGraph: { type: 'website', siteName: 'ScroSync', url: './' },
   twitter: { card: 'summary_large_image' },
 };
 

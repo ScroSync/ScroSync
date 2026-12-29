@@ -48,6 +48,8 @@ export function SiteFooter() {
   const links: [string, string | null][] = [
     ['Pricing', '/pricing'],
     ['Docs', DOCS_URL],
+    ['Streaming services', `${DOCS_URL}/streaming-services`],
+    ['Integrations', `${DOCS_URL}/integrations`],
     ['GitHub', GITHUB_URL],
     ['Sponsor', SPONSORS_URL],
     ['Privacy policy', '/privacy'],
