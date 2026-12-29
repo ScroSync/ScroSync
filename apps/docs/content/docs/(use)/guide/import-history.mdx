@@ -1,0 +1,81 @@
+---
+title: "Import your watch history into ScroSync"
+nav: "Import history"
+description: "Bring your watch history, ratings and watchlist into ScroSync from a Trakt, Letterboxd, IMDb or MyDramaList file, or from a backup."
+icon: FileUp
+---
+
+If you kept a list somewhere else, you do not have to start again. You need the file that you exported from that site,
+saved on the device where you use ScroSync.
+
+<Tutorial slug="import-history" title="Import your watch history from a file" />
+
+## Import a file
+
+<Steps>
+<Step>
+
+### Get the file
+
+Export your data from the other site. The export is usually in the account or data settings there. If you get a ZIP file,
+unpack it first.
+
+</Step>
+<Step>
+
+### Choose it in ScroSync
+
+Open **You**, then **Import / export**. Tap **Choose a file** and pick one file.
+
+</Step>
+<Step>
+
+### Check the result
+
+ScroSync shows how many plays, ratings and watchlist titles came in, and how many need a review. Repeat the steps for the
+next file.
+
+</Step>
+</Steps>
+
+You can import the same file twice. The second time changes nothing.
+
+## Files that work
+
+| From | Type | What you can import |
+| --- | --- | --- |
+| Trakt | JSON | History, watched, ratings, watchlist |
+| Letterboxd | CSV | Diary, watched, ratings, watchlist |
+| IMDb | CSV | Ratings, watchlist |
+| MyDramaList | CSV | Episodes watched, ratings, watchlist |
+| ScroSync | JSON | A backup that you made with **Export backup** |
+
+<Callout type="warn" title="Do not rename Letterboxd files">
+ScroSync knows what is in a Letterboxd file by its name. Keep `diary.csv`, `watched.csv`, `ratings.csv` and
+`watchlist.csv` as they are.
+</Callout>
+
+## What ScroSync does with your data
+
+- **Letterboxd stars** become a rating from 1 to 10. Four stars become an 8.
+- **IMDb ratings** also mark a film as watched, without a date. A rating for a show does not mark its episodes as watched.
+- **IMDb episodes** are left out, because the file does not say which season and episode they are.
+- **Trakt season ratings** are left out. ScroSync rates titles and episodes.
+- **MyDramaList episodes** come in as season 1.
+- **Plays without a date** only fill gaps. They never replace a play that has a date.
+- **Ratings**: the newest one wins. An older rating from a file never replaces one that you set in ScroSync.
+
+## If something goes wrong
+
+- **"unrecognised file".** The file is not one of the types above, or a Letterboxd file has a new name. Choose the
+  original JSON or CSV file.
+- **Some titles need a review.** ScroSync was not sure which title it is. See
+  [Fix a wrong match](/docs/guide/match-review).
+- **An IMDb file does not import in Strict E2EE.** That mode needs your own TMDB token to look up titles. See
+  [Get better matches](/docs/guide/match-review#get-better-matches).
+- **A play that you removed did not come back.** ScroSync remembers that you removed it. Mark the title watched yourself.
+
+## Next
+
+- [Fix titles that need a match](/docs/guide/match-review)
+- [Keep Trakt or SIMKL in step from now on](/docs/guide/trackers)

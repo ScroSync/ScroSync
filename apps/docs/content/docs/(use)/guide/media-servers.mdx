@@ -1,0 +1,116 @@
+---
+title: "Link Plex, Jellyfin or Emby to ScroSync"
+nav: "Plex, Jellyfin, Emby"
+description: "Connect your Plex, Jellyfin or Emby server so that watched films, episodes and resume points stay the same there and in ScroSync."
+icon: Server
+---
+
+After this, a film or episode you finish on your media server is watched in ScroSync too. If you choose two-way sync, it
+also works in the other direction. You need the address of your server and a sign-in for it.
+
+<Callout type="warn" title="Is your server at home?">
+ScroSync Hosted can only reach a media server that has a public address. It cannot reach an address on your home network,
+such as `192.168.1.10`. In that case, [use a webhook](#use-a-webhook-instead). If you host ScroSync yourself, addresses
+on your home network work by default.
+</Callout>
+
+## Choose a direction
+
+You choose one when you connect:
+
+- **Import only**: plays come from the media server into ScroSync.
+- **Two-way**: plays go both ways. This is already selected.
+- **Export only**: plays go from ScroSync to the media server.
+
+## Connect Jellyfin or Emby
+
+You need an API key, which you make in the dashboard of your server. You also need your user id on that server. This is
+the long id of your user, not your user name.
+
+<Steps>
+<Step>
+
+Open **You**, then **Integrations**. Next to **Media servers**, tap **Add**.
+
+</Step>
+<Step>
+
+Choose **Jellyfin** or **Emby**, then choose a direction.
+
+</Step>
+<Step>
+
+Fill in **Server URL**, **API key** and **Your user id on that server**. The address starts with `http://` or
+`https://`.
+
+</Step>
+<Step>
+
+Tap **Connect**. Your server now shows up under **Media servers**.
+
+</Step>
+</Steps>
+
+## Connect Plex
+
+<Steps>
+<Step>
+
+Open **You**, then **Integrations**. Next to **Media servers**, tap **Add**.
+
+</Step>
+<Step>
+
+Choose **Plex**, then choose a direction. Fill in **Server URL**.
+
+</Step>
+<Step>
+
+Tap **Sign in with Plex**. A Plex page opens. Approve ScroSync there.
+
+</Step>
+<Step>
+
+Go back to ScroSync and tap **I've confirmed it**.
+
+</Step>
+</Steps>
+
+## What syncs, and when
+
+- ScroSync syncs with your server about every 15 minutes, also when the app is closed. Tap **Sync now** to sync at once.
+- Watched films and episodes sync, and so do resume points for episodes. Resume points for films do not.
+- Plex cannot store the date of a play. A title that ScroSync marks as watched in Plex gets the time of the sync there.
+
+To stop, tap **Remove** next to the server. ScroSync then deletes its sign-in for that server.
+
+## Use a webhook instead
+
+With a webhook, your media server sends each play to ScroSync. This works for a server at home, because the server makes
+the connection. Plays go into ScroSync only, not back to the server.
+
+1. Open **You**, then **Integrations**, and scroll to **Tokens**.
+2. Tap **+ Jellyfin webhook**, **+ Plex / Tautulli webhook** or **+ Emby webhook**.
+3. Copy the address that ScroSync shows. You see it only once.
+4. Paste it into the webhook settings of your server.
+
+If other people use the same server, add `?user=` and your user name there to the end of the address. Then only your
+plays count.
+
+Plex needs a Plex Pass for webhooks. Without one, use Tautulli. The exact settings for each server are in
+[Integrations](/docs/integrations#jellyfin).
+
+## If something goes wrong
+
+- **"This server can only reach media servers on a public address, not ones on your home network."** Use a webhook, or
+  give your media server a public address.
+- **"Check the server address. It must start with http:// or https://."** Add that part to the front of the address.
+- **The connection says "Signed out".** Tap **Reconnect** and sign in again with the same server address. ScroSync
+  remembers what the server already has.
+- **"Not available in Strict E2EE: the server cannot read your library there."** Media servers need the Hybrid mode. See
+  [Choose a privacy mode](/docs/guide/privacy).
+
+## Next
+
+- [Link Trakt, SIMKL or AniList](/docs/guide/trackers)
+- [Use ScroSync with Stremio](/docs/guide/stremio)

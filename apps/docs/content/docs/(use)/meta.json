@@ -1,0 +1,31 @@
+{
+  "title": "Use ScroSync",
+  "root": true,
+  "pages": [
+    "index",
+    "---Set up---",
+    "guide/get-started",
+    "guide/connect-on-a-phone",
+    "guide/connect-on-a-computer",
+    "streaming-services",
+    "guide/media-servers",
+    "guide/trackers",
+    "guide/stremio",
+    "guide/import-history",
+    "---Every day---",
+    "guide/home",
+    "guide/mark-watched",
+    "guide/library-and-lists",
+    "guide/calendar",
+    "guide/stats",
+    "guide/match-review",
+    "---Your account---",
+    "guide/privacy",
+    "guide/billing",
+    "guide/your-data",
+    "---Help---",
+    "guide/index",
+    "guide/troubleshooting",
+    "guide/faq"
+  ]
+}

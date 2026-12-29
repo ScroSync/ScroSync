@@ -1,0 +1,86 @@
+---
+title: "Netflix, Prime Video and other services"
+nav: "Streaming services"
+description: "What ScroSync reads from Netflix, Prime Video, Crunchyroll, YouTube, JioHotstar and Apple TV+, how often it syncs, and what each service leaves out."
+icon: Tv
+---
+
+ScroSync reads your watch history from Netflix, Prime Video, Crunchyroll, YouTube, JioHotstar and Apple TV+ on your own
+device, after you sign in on the service's own page. Your password and cookies never reach the ScroSync server.
+
+| Service | Past plays | Where you stopped |
+| --- | --- | --- |
+| [Netflix](#netflix) | Full history with times | No |
+| [Prime Video](#prime-video) | Full history with times | No |
+| [Crunchyroll](#crunchyroll) | Full history with times | Yes |
+| [YouTube](#youtube) | The History page, by day | Yes |
+| [JioHotstar](#jiohotstar) | From the day you connect | Yes |
+| [Apple TV+](#apple-tv) | From the day you connect | Yes |
+
+To connect one, follow the steps [for a phone](/docs/guide/connect-on-a-phone) or
+[for a computer](/docs/guide/connect-on-a-computer). You need to do it on one device only.
+
+## Netflix
+
+ScroSync brings in everything on the viewing activity page of your profile, with the time you last watched each title.
+
+- Netflix does not say how far you got, so every title in the history counts as watched.
+- Some shows give their seasons a name instead of a number. ScroSync may ask you
+  [which season it was](/docs/guide/match-review).
+- My List does not come in.
+
+## Prime Video
+
+ScroSync brings in your whole watch history, with the time of each play.
+
+- Prime Video does not say how far you got, so every title in the history counts as watched. That includes one you
+  stopped after five minutes.
+- Live events are left out.
+
+## Crunchyroll
+
+ScroSync brings in your whole history, with the time of each play and the point where you stopped.
+
+- Titles that Crunchyroll has removed from its catalogue are left out.
+- Anime often counts episodes across all seasons. ScroSync sorts them into the right season, and asks you when it is not
+  sure.
+
+To send the episodes on to AniList, [connect AniList](/docs/guide/trackers) too.
+
+## YouTube
+
+ScroSync brings in what the History page shows, sorted by day.
+
+- Set the language of YouTube to English. ScroSync reads the dates in English only.
+- Shorts are left out, and so are videos you watched for less than 15 percent.
+
+## JioHotstar
+
+JioHotstar has no full history to read. ScroSync follows its Continue Watching row from the day you connect, with the
+time you last watched and the point where you stopped. Live sport and clips are left out.
+
+SonyLIV and ZEE5 are not supported yet.
+
+## Apple TV+ [#apple-tv]
+
+ScroSync follows the Up Next row of Apple TV+ from the day you connect, with the time you last watched and the point
+where you stopped. What you watched before that day does not come in.
+
+## How often it syncs
+
+ScroSync checks each service every 6 to 12 hours while it is open, or when you tap **Sync now**. A long history arrives
+over several syncs.
+
+ScroSync only reads. It never changes anything in your streaming account. A play that you remove in ScroSync stays
+removed, even when the service lists it again.
+
+## When a service changes its page
+
+None of these services has an official way to share your history. ScroSync reads the page that you can open yourself.
+When a service changes that page, its sync pauses until ScroSync is updated. Everything in your library stays.
+
+## Next
+
+- [Connect a service on a phone](/docs/guide/connect-on-a-phone)
+- [Fix a wrong match](/docs/guide/match-review)
+- [How ScroSync reads streaming services](/docs/streaming-services-internals), for contributors

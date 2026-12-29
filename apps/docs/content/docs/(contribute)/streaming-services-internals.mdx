@@ -1,6 +1,8 @@
 ---
-title: Streaming services
-description: "What comes in from each service, how it is read on your device, and how to set up the browser extension."
+title: "How ScroSync reads streaming services"
+nav: "Streaming adapters"
+description: "For contributors: how the streaming adapters run on phones and in the browser extension, which ones are verified, and how titles are matched."
+icon: Tv
 ---
 
 ScroSync reads your watch history from commercial streaming services **inside your own signed-in session**, never
@@ -16,18 +18,7 @@ Every request goes through the read-only guard (allowlisted paths only, no login
 header overrides), the request budget (2 requests incremental, 5 pages per backfill session, 3–7 s apart) and the
 zero-retry circuit breaker. Results are matched to TMDB/IMDb by `packages/resolver` and stored like any other play.
 
-## What comes in
-
-| Service | Past plays | Where you stopped |
-| --- | --- | --- |
-| Netflix, Prime Video | Full history with times | No: every entry counts as watched |
-| Crunchyroll | Full history with times | Yes |
-| YouTube | The History page, by day, without Shorts. YouTube must be set to English | Yes |
-| JioHotstar, Apple TV+ | From the day you connect | Yes |
-
-A service syncs every 6 to 12 hours while ScroSync is open, or when you tap Sync now. A long history, or
-many plays since the last sync, arrives over several syncs. ScroSync only reads. It never changes anything in your
-streaming account. A play you remove in ScroSync stays removed when a service or an imported file lists it again.
+[Streaming services](/docs/streaming-services) tells users what each one gives.
 
 ## Adapter status
 
@@ -56,44 +47,6 @@ profile is compared only with its own last rail.
 
 If a service changes its page, the run stops with `SCHEMA_DRIFT_PAUSED` instead of guessing. The app then says that the
 service changed something. The library keeps everything it already has.
-
-## Using it
-
-**Phone:** You → Streaming services → Connect. Sign in on the service's own page, pick your profile and tap Done. Then
-tap Sync now. Disconnect clears the cookies of the app's browser, which signs out of every connected service.
-Signing out of ScroSync does the same.
-
-**Computer:** install the ScroSync extension and sign in to the service in a normal tab. In ScroSync open You →
-Streaming services → Connect, allow access on the extension page that opens, and tap Sync now.
-
-## Building the extension
-
-An extension works only with the ScroSync addresses it was built for. If you host ScroSync yourself, build your own.
-`SCROSYNC_ORIGINS` takes one or more addresses, separated by commas.
-
-```bash
-bun run --filter @scrosync/adapters build
-SCROSYNC_ORIGINS=https://scrosync.example.com bun run --filter @scrosync/extension build:chrome    # dist/
-SCROSYNC_ORIGINS=https://scrosync.example.com bun run --filter @scrosync/extension build:firefox   # dist-firefox/
-SCROSYNC_ORIGINS=https://scrosync.example.com bun run --filter @scrosync/extension package         # store zips in release/
-```
-
-- **Chrome:** open `chrome://extensions`, turn on Developer mode and choose Load unpacked → `apps/extension/dist`. Copy
-  the extension's id and build the web app with it. With Docker:
-  `docker compose build --build-arg EXPO_PUBLIC_EXTENSION_ID=<id> web && docker compose up -d`.
-- **Firefox 142+:** open `about:debugging` → This Firefox → Load Temporary Add-on →
-  `apps/extension/dist-firefox/manifest.json`. Firefox removes it when it closes; a signed build from
-  addons.mozilla.org stays. No id is needed, because a content script connects the page to the extension.
-- **Safari 17+ on macOS:** `bun run --filter @scrosync/extension safari:project` makes an Xcode project in
-  `apps/extension/safari/`. Choose your signing team, run the app once, then turn on the extension in Safari → Settings
-  → Extensions. No id is needed.
-
-`apps/extension/STORE.md` has the listing text and the answers for the Chrome and Firefox review forms. After
-publishing, build the web app with `EXPO_PUBLIC_EXTENSION_ID` and `EXPO_PUBLIC_EXTENSION_URL` (the store page), so people
-without the extension get an install button.
-
-The extension reads in a muted background tab of its own and closes it when the run ends. It never uses a tab you have
-open. Lint the Firefox build with `npx web-ext lint --source-dir apps/extension/dist-firefox`.
 
 ## Title matching
 

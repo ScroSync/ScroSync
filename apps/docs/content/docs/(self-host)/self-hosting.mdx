@@ -1,11 +1,15 @@
 ---
-title: Self-hosting
-description: "Run ScroSync on your own machine with Docker, alone or behind a reverse proxy you already use."
+title: "Self-host ScroSync with Docker Compose"
+nav: "Self-host with Docker"
+description: "Run ScroSync on your own machine with Docker Compose, alone or behind a reverse proxy you already use, and keep it backed up."
+icon: HardDrive
 ---
 
 One Docker Compose file runs everything: the web app, the API server, Postgres and OpenBao (the key store that
 encrypts connector credentials). Nothing is held back compared with ScroSync Hosted, and there is no billing code
 active on your server.
+
+<Tutorial slug="self-host" title="Run ScroSync on your own server" />
 
 ## What you need
 
@@ -32,7 +36,7 @@ Open `https://scrosync.example.com` and create your account. Caddy gets the HTTP
 After your account exists, you can close sign-up: set `SCROSYNC_REGISTRATION_MODE=CLOSED` in `.env` and run
 `docker compose up -d` again.
 
-Titles and artwork need no API key. Each user can add a free TMDB token in Settings for posters, search and better
+Titles and artwork need no API key. Each user can add a free TMDB token in Settings for movie posters, cast, trailers and better
 matching.
 
 ### Back it up
@@ -361,4 +365,4 @@ for it once, because it never checked who owns that email. *Forgot password?* ad
 | `EXPO_PUBLIC_SERVER_URL` | Expo web build | API URL when web and API use different origins |
 | `EXPO_PUBLIC_SOURCE_URL` | Expo builds | *Source code* link in Settings. If you run changed code for other people, the AGPL asks you to point it at your source |
 | `EXPO_PUBLIC_LEGAL_URL` | Expo builds | Site with `/privacy` and `/terms`, linked in Settings and next to the plans (default `https://scrosync.com`). Point it at your own pages if you publish the app or run a server for other people |
-| `EXPO_PUBLIC_EXTENSION_ID` / `EXPO_PUBLIC_EXTENSION_URL` | Expo web build | The published Chrome extension's id and store page, see [Streaming services](/docs/svod) |
+| `EXPO_PUBLIC_EXTENSION_ID` / `EXPO_PUBLIC_EXTENSION_URL` | Expo web build | The published Chrome extension's id and store page, see [Browser extension](/docs/browser-extension) |

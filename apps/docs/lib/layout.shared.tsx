@@ -4,6 +4,7 @@ import { appName, gitConfig } from './shared';
 export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
+      url: '/docs',
       title: (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -12,6 +13,10 @@ export function baseOptions(): BaseLayoutProps {
         </>
       ),
     },
+    links: [
+      { text: 'ScroSync home', url: '/', external: true },
+      { text: 'Pricing', url: '/pricing', external: true },
+    ],
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
   };
 }

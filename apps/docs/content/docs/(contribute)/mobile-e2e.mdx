@@ -1,9 +1,9 @@
 ---
-title: Mobile E2E
-description: "Maestro flows and the runner for iOS and Android end-to-end tests."
+title: "Mobile E2E"
+nav: "Mobile tests"
+description: "Run the Maestro end-to-end tests for the ScroSync app on an iOS simulator or an Android emulator, and see what each flow covers."
+icon: FlaskConical
 ---
-
-# Mobile E2E tests (Maestro)
 
 UI flows for the native app live in `apps/app/.maestro/`. The runner script creates a fresh account through the
 app UI, seeds a small library for it over the sync API, and runs the signed-in flows in order against the installed
@@ -93,5 +93,8 @@ through `expo-build-properties`.
 - Flows assert structure, not provider metadata. Keyless metadata may load in the background; UI uses selectors
   and test IDs (`login-*`, `search-input`, `library-item-*`, `segment-*`) where text is dynamic.
 - On iOS, first signup can show the system “Save Password?” sheet; flows dismiss it with “Not Now” when present.
-- Validate flow edits with `maestro check-syntax apps/app/.maestro/onboarding/*.yaml apps/app/.maestro/flows/*.yaml`.
+- After `inputText`, run `shared/close-keyboard.yaml`. It closes the keyboard on both platforms.
+- Text selectors are regular expressions. Escape a question mark: `'Sign out\?'`.
+- Validate flow edits with
+  `maestro check-syntax apps/app/.maestro/onboarding/*.yaml apps/app/.maestro/flows/*.yaml apps/app/.maestro/shared/*.yaml`.
   `config.yaml` and `onboarding/01-first-run.yaml` are not part of the default signed-in flow glob.

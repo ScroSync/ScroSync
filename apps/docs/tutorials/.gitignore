@@ -1,0 +1,4 @@
+# HyperFrames caches, reports and default render folder
+.hyperframes/
+renders/
+snapshots/

@@ -1,0 +1,103 @@
+---
+title: "Find titles and make lists in your library"
+nav: "Library and lists"
+description: "Filter your ScroSync library by status, make your own lists, let a smart list fill itself from rules, and show your lists in Stremio."
+icon: Library
+---
+
+The **Library** tab holds every title you watched, rated or saved. Use it to find a title again and to group titles into
+lists.
+
+<Screen name="library" alt="The Library screen: the show you watched last in a wide picture, then a row of posters for each status" />
+
+## Look around
+
+Choose **Shows** or **Movies** at the top. You see what you watched last, then one row of posters for each status, such as
+**Watching** and **Completed**. Swipe a row to see more, or tap **All** next to its name to see every title in it.
+
+## Filter your library
+
+Tap **All** next to a row, then choose a filter:
+
+| Filter | What it shows |
+| --- | --- |
+| **All** | The rows again, or every title when you use the list |
+| **Watching** | Titles you started |
+| **Watchlist** | Titles you saved for later |
+| **Completed** | Titles you finished |
+| **Dropped** | Shows you stopped watching |
+| **Rated** | Titles with a rating |
+
+The button at the top right switches between posters and a list.
+
+## Save something for later
+
+Open a title and tap **Watchlist**. The button then says **On watchlist**. Tap it again to take the title off.
+
+## Make a list
+
+1. Open **Library** and choose **Lists**.
+2. Type a name under **New list**, for example "Rainy Sundays".
+3. Leave **Manual** selected and tap **Create**.
+
+## Add titles to a list
+
+1. Open a title, for example Paper Kingdoms.
+2. Tap **Add to list**.
+3. Tap one or more lists, then tap **Done**.
+
+Open the list to change its name, move titles up or down, or remove them.
+
+**Delete list** removes the list from all your devices. The titles stay in your library.
+
+## Show a list in Stremio
+
+Open the list and turn on **Show in Stremio**. You need the ScroSync addon in Stremio first. See
+[Use ScroSync with Stremio](/docs/guide/stremio).
+
+## Let a list fill itself
+
+A smart list follows rules. Titles come and go by themselves when they match.
+
+1. Under **New list**, type a name, choose **Smart (rules)** and tap **Create**.
+2. Open the list and type your rules in **Filter**.
+3. Tap **Save rules**.
+
+You write the rules as a short piece of JSON. This example finds science fiction of up to 105 minutes that you have not
+finished:
+
+```json
+{
+  "all": [
+    { "field": "status", "op": "neq", "value": "completed" },
+    { "field": "runtime", "op": "lte", "value": 105 },
+    { "field": "genres", "op": "contains", "value": "Science Fiction" }
+  ]
+}
+```
+
+With `all`, a title must match every rule. With `any`, one rule is enough.
+
+| Field | What it means | Example value |
+| --- | --- | --- |
+| `status` | Where the title is in your library | `plan_to_watch`, `in_progress`, `completed`, `dropped` |
+| `mediaType` | Film or show | `movie`, `show` |
+| `runtime` | Length in minutes | `105` |
+| `genres` | Genre name | `Science Fiction` |
+| `rating` | Your rating from 1 to 10 | `8` |
+| `year` | Year of release | `2024` |
+| `title` | The name | `Harbor` |
+
+The comparisons are `eq` (is), `neq` (is not), `lt` (less than), `lte` (at most), `gt` (more than), `gte` (at least),
+`in` (one of several) and `contains`.
+
+## If something goes wrong
+
+- **"Not a valid filter; the list shows nothing until fixed."** The rules have a typing error. Check the quotes, commas
+  and brackets against the example.
+- **"No manual lists yet."** You can only add titles by hand to a manual list. Make one under **Library**, then **Lists**.
+
+## Next
+
+- [See when new episodes air](/docs/guide/calendar)
+- [Show your lists in Stremio](/docs/guide/stremio)

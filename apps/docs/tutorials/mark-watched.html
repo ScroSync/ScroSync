@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Mark episodes watched</title>
+    <link rel="stylesheet" href="shared/kit.css" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="shared/icons.js"></script>
+    <script src="shared/kit.js"></script>
+  </head>
+  <body>
+    <div id="root" data-composition-id="mark-watched" data-start="0" data-duration="34" data-fps="30" data-poster="3.4" data-width="1920" data-height="1080">
+      <div class="ticks"></div>
+      <p id="step-1" class="step clip" data-start="0" data-duration="5.2">Tap the check to mark an episode watched.</p>
+      <p id="step-2" class="step clip" data-start="5.2" data-duration="5.6">Seen more? Tap the show, then Show details.</p>
+      <p id="step-3" class="step clip" data-start="10.8" data-duration="3.8">Tap the last episode you saw.</p>
+      <p id="step-4" class="step clip" data-start="14.6" data-duration="4.4">Tap Watched up to here.</p>
+      <p id="step-5" class="step clip" data-start="19" data-duration="4.6">Made a mistake? Tap Undo.</p>
+      <p id="step-6" class="step clip" data-start="23.6" data-duration="5.2">To keep watching, tap Resume on Home.</p>
+      <p id="step-7" class="step clip" data-start="28.8" data-duration="5.2">The episode opens in your streaming app.</p>
+      <div class="assets" data-layout-ignore>
+        <span style="font:400 9px Manrope">a</span><span style="font:500 9px Manrope">a</span><span style="font:600 9px Manrope">a</span><span style="font:700 9px Manrope">a</span><span style="font:800 9px Manrope">a</span>
+        <img src="shared/art/harbor.png" alt="" /><img src="shared/art/paper.png" alt="" /><img src="shared/art/paper-poster.png" alt="" /><img src="shared/art/quiet-poster.png" alt="" /><img src="shared/art/north-poster.png" alt="" /><img src="shared/art/orbit.png" alt="" />
+      </div>
+      <div id="cam"><div id="phone"><div id="view" data-layout-allow-occlusion data-layout-allow-overlap data-layout-allow-overflow></div></div></div>
+    </div>
+
+    <script>
+      const EPISODES = ['The Folded Map', 'Watermark', 'A Seal of Wax', 'The Cartographer', 'Marginalia', 'The Paper War', 'Crease', 'Blank Page'];
+      // Where each episode picture is cut from the artwork: fx, fy, zoom.
+      const CROPS = [[0.5, 0.42, 1.3], [0.9, 0.2, 1.6], [0.1, 0.3, 1.8], [0.5, 0.52, 1.9], [0.75, 0.24, 1], [0.3, 0.4, 1.5], [0.62, 0.46, 2.4], [0.1, 0.12, 1.4]].map(([fx, fy, zoom]) => ({ fx, fy, zoom }));
+      const layer = (id, html, style = '') => `<div id="${id}" style="position:absolute;left:0;top:0;width:100%;${style}">${html}</div>`;
+      const DARK = '#0a0d14';
+
+      /* A half-watched title on Home. */
+      const continueCard = (x, slug, title, line, pct, ids = '') => `
+        <div style="position:absolute;left:${x}px;top:120px">${ui.still(slug, 310, 236, { fy: 0.25, radius: 24, extra: `
+          <div style="position:absolute;inset:0;background:linear-gradient(${DARK}00 20%,${DARK}cc 70%,${DARK}f2)"></div>
+          <div style="position:absolute;left:17px;right:17px;bottom:17px;color:#fff"><div class="one" style="font-size:25px;line-height:31px;font-weight:800">${title}</div>
+            <div class="between" style="font-size:14px;line-height:21px;margin-top:6px"><span style="color:#ffffffcc">${line}</span><b style="font-weight:700">${pct}%</b></div>
+            <div class="bar art" style="height:5px;margin-top:6px"><i style="width:${pct}%"></i></div>
+            <div class="row" style="gap:8px;margin-top:12px">${ui.btn('Resume in Apple TV+', { ic: 'play', id: ids }).replace('class="btn', 'style="flex:1;height:44px;padding:0 12px" class="btn')}${ui.round('check', 44, { kind: 'glass' })}</div></div>` })}</div>`;
+
+      /* A show in Up next. `at` lists the next episode, before and after the check is tapped. */
+      const upNext = (x, slug, title, at, watched, aired) => `
+        <div id="${slug}-next" style="position:absolute;left:${x}px;top:422px;width:108px">${ui.poster(slug, 108)}
+          <div class="one" style="font-size:13px;line-height:18px;font-weight:700;margin-top:8px">${title}</div>
+          <div class="row" style="gap:8px;margin-top:8px"><div class="grow" style="position:relative;height:28px">${at.map((e, i) => layer(`${slug}-${i}`, `<div class="sub muted" style="margin-bottom:6px">S1 · E${e}</div>${ui.eps(watched + i, aired)}`)).join('')}</div>${ui.round('check', 36, { id: `${slug}-check` })}</div></div>`;
+
+      const day = (letter, n, airs) => `
+        <div style="flex:1;height:56px;border-radius:13px;background:var(--surface);box-shadow:inset 0 0 0 1px ${airs ? '#f5b84159' : 'var(--edge)'};display:flex;flex-direction:column;align-items:center;padding-top:8px;color:${airs ? 'var(--text)' : 'var(--muted)'};font-size:17px;line-height:21px;font-weight:800"><span class="muted" style="font-size:11px;line-height:14px;font-weight:600">${letter}</span>${n}</div>`;
+
+      const tile = (n) => {
+        const on = `<div class="ep on">${n}</div>`;
+        const next = `<div class="ep next">${n}</div>`;
+        const off = `<div class="ep">${n}</div>`;
+        const before = n < 5 ? on : n === 5 ? next : off;
+        const after = n < 8 ? on : next;
+        return `<div id="ep-${n}" style="position:relative;width:44px;height:44px">${before}${n < 5 ? '' : `<div class="after" style="position:absolute;inset:0">${after}</div>`}</div>`;
+      };
+      const episode = (n) => `
+        <div class="card row" style="height:91px;padding:13px;gap:14px;margin-bottom:16px">${ui.still('paper', 116, 65, { ...CROPS[n - 1], radius: 10 })}
+          <div class="grow"><div style="font-size:16px;line-height:22px;font-weight:700">${n}. ${EPISODES[n - 1]}</div><div class="sub muted" style="font-weight:600;margin-top:4px">52 min</div></div>${ui.round('check', 42, { size: 19 })}</div>`;
+
+      const sheet = (id, n, text, showDetails) => `
+        <div class="scrim" id="${id}-scrim"></div><div class="sheet" id="${id}"><div class="grab"><i></i></div>
+          <div class="row" style="gap:12px;align-items:flex-start">${ui.still('paper', 72, 40, { ...CROPS[n - 1], radius: 10 })}
+            <div class="grow"><div style="font-size:16px;line-height:22px;font-weight:800">S1 · E${n} · ${EPISODES[n - 1]}</div><div class="sub muted" style="margin-top:2px">Paper Kingdoms · 52 min</div></div></div>
+          <div class="stack" style="margin-top:12px">
+            <div class="body muted">${text}</div>
+            ${ui.btn('Mark watched', { ic: 'check', full: true })}
+            ${ui.btn('Watched up to here', { ic: 'check', kind: 'outline', full: true, id: `${id}-upto` })}
+            <div class="label muted">Your rating</div>
+            <div class="muted" style="font-size:16px;line-height:22px;font-weight:700">Not rated</div>
+            <div class="row" style="height:44px;border-radius:22px;background:var(--surface2);font-size:14px;margin-top:8px">${Array.from({ length: 10 }, (_, i) => `<span class="grow" style="text-align:center">${i + 1}</span>`).join('')}</div>
+            ${showDetails ? ui.btn('Show details', { ic: 'info', kind: 'ghost', full: true, id: `${id}-details` }) : ''}
+          </div></div>`;
+
+      mountPhone({
+        home: `
+          <div class="artlight"><img src="shared/art/harbor.png" alt="" /></div>${ui.status()}
+          <div class="pad between" style="top:64px"><div class="h1">Tonight</div><div class="avatar" style="width:40px;height:40px;font-size:16px">S</div></div>
+          ${continueCard(20, 'harbor', 'Harbor Nine', 'S2 · E5 · The Undertow', 62, 'resume')}${continueCard(342, 'orbit', 'The Long Orbit', 'Movie', 34)}
+          <div class="pad between" style="top:380px"><div class="h2">Up next</div><div class="amber" style="font-size:15px;font-weight:600">All</div></div>
+          ${upNext(20, 'paper', 'Paper Kingdoms', [4, 5], 3, 8)}${upNext(140, 'quiet', 'The Quiet Floor', [3], 2, 3)}${upNext(260, 'north', 'North Bound', [6], 5, 7)}
+          <div class="pad between" style="top:670px"><div class="h2">This week</div><div class="amber" style="font-size:15px;font-weight:600">Calendar</div></div>
+          <div class="pad" style="top:712px;display:flex;gap:6px">${[['M', 21], ['T', 22], ['W', 23, 1], ['T', 24], ['F', 25, 1], ['S', 26], ['S', 27, 1]].map((d) => day(...d)).join('')}</div>
+          ${ui.tabs('Home')}${ui.toast('toast-1', 'Marked S1 · E4 watched')}${sheet('sheet-1', 5, 'A note in an old map leads the clerk back to the archive.', true)}`,
+        show: `
+          <div style="position:absolute;left:0;top:0;width:390px;height:420px;overflow:hidden">${ui.still('paper', 390, 420, { fy: 0.25, radius: 0 })}
+            <div style="position:absolute;left:0;right:0;top:0;height:140px;background:linear-gradient(#06101f99,#06101f00)"></div>
+            <div style="position:absolute;inset:0 0 -1px;background:linear-gradient(#0b0b0d00 35%,#0b0b0dc4 70%,#0b0b0d 98%)"></div></div>
+          <div class="pad row" style="top:222px;gap:18px;align-items:flex-end">${ui.poster('paper', 132)}
+            <div class="grow" style="padding-bottom:4px"><div style="font-size:32px;line-height:38px;font-weight:800">Paper Kingdoms</div>
+              <div style="font-size:14px;line-height:20px;font-weight:600;color:#f4f4f5cc;margin-top:4px">2026 · Fantasy, Drama<br />52 min · 1 season</div><span class="badge accent" style="margin-top:8px">Watching</span></div></div>
+          <div class="pad" style="top:436px;height:52px">${layer('mark-5', ui.btn('Mark S1 · E5 watched', { ic: 'check', full: true }))}${layer('mark-8', ui.btn('Mark S1 · E8 watched', { ic: 'check', full: true }))}</div>
+          <div class="pad row" style="top:510px">${[['bookmark', 'Watchlist'], ['list-video', 'Add to list'], ['ban', 'Drop'], ['eye-off', 'Hide']].map(([i, l]) => `<div class="grow muted" style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;line-height:16px;font-weight:600"><span style="color:var(--text)">${icon(i, 22)}</span>${l}</div>`).join('')}</div>
+          <div class="pad between" style="top:576px"><span class="chip on">Season 1</span><span class="muted" style="position:relative;font-size:14px;line-height:21px;font-weight:600"><span id="aired-4">4 of 8 aired</span><span id="aired-7" style="position:absolute;right:0;white-space:nowrap">7 of 8 aired</span></span></div>
+          <div class="pad" style="top:628px;display:flex;flex-wrap:wrap;gap:6px">${EPISODES.map((_, i) => tile(i + 1)).join('')}</div>
+          <div class="pad" style="top:738px">${layer('next-5', episode(5) + episode(6))}${layer('next-8', episode(8))}</div>
+          ${ui.status()}
+          ${ui.round('chevron-left', 42, { id: 'back', kind: 'dark', size: 21 }).replace('style="', 'style="position:absolute;left:16px;top:56px;z-index:3;')}${ui.round('share', 42, { kind: 'dark', size: 21 }).replace('style="', 'style="position:absolute;left:332px;top:56px;z-index:3;')}
+          ${ui.toast('toast-2', 'Marked 3 episodes watched')}${sheet('sheet-2', 7, 'One wrong fold, and two villages change sides.', false)}`,
+        player: `
+          <div style="position:absolute;inset:0;background:#000"></div>${ui.status()}
+          <div style="position:absolute;left:30px;top:42px;font-size:12px;line-height:16px;font-weight:700" class="row">${icon('chevron-left', 14, 3)}ScroSync</div>
+          <div class="pad row" style="top:104px;gap:12px"><div class="letter">A</div><div style="font-size:18px;font-weight:800">Apple TV+</div></div>
+          <div style="position:absolute;left:0;top:262px">${ui.still('harbor', 390, 220, { fy: 0.3, radius: 0 })}</div>
+          <div class="pad" style="top:504px"><div style="font-size:26px;line-height:34px;font-weight:800">Harbor Nine</div><div style="font-size:15px;line-height:22px;font-weight:600;color:var(--soft)">S2 · E5 · The Undertow</div>
+            <div class="bar art" style="margin-top:20px"><i style="width:62%;background:var(--text)"></i></div><div class="between muted" style="font-size:13px;line-height:18px;font-weight:600;margin-top:8px"><span>29:46</span><span>48:00</span></div></div>`,
+      });
+
+      const f = film();
+      const hidden = ['#paper-1', '#mark-8', '#aired-7', '#next-8', '.after', '#toast-1', '#toast-2', '#sheet-1', '#sheet-2', '#sheet-1-scrim', '#sheet-2-scrim'];
+      gsap.set(hidden, { autoAlpha: 0 });
+      const marked = (t, on) => {
+        const parts = [['#mark-5', '#mark-8'], ['#aired-4', '#aired-7'], ['#next-5', '#next-8'], [null, '.after']];
+        parts.forEach(([off, now]) => (on ? f.swap(t, off, now) : f.swap(t, now, off)));
+      };
+
+      // Home: the check in Up next
+      f.cam(-1, 1.14);
+      f.cam(0.2, 2.15, 560, 1);
+      f.tap(1.9, '#paper-check');
+      f.swap(2, '#paper-0', '#paper-1').toastIn(2.1, '#toast-1');
+      f.swap(5.2, '#toast-1', null);
+
+      // Episode sheet, then the show's page
+      f.tap(6.5, '#paper-next', { dy: -40 });
+      f.sheetIn(6.7, '#sheet-1', '#sheet-1-scrim');
+      f.cam(6.8, 1.75, 640);
+      f.tap(9, '#sheet-1-details');
+      f.sheetOut(9.15, '#sheet-1', '#sheet-1-scrim').push(9.35, '#home', '#show');
+      f.cam(9.3, 1.14, 422, 0.8);
+
+      // The number of the last episode seen
+      f.cam(10.9, 1.9, 600, 1.1);
+      f.tap(13.4, '#ep-7');
+      f.sheetIn(13.6, '#sheet-2', '#sheet-2-scrim');
+
+      // Watched up to here
+      f.tap(16.2, '#sheet-2-upto');
+      f.sheetOut(16.35, '#sheet-2', '#sheet-2-scrim');
+      marked(16.5, true);
+      f.toastIn(16.7, '#toast-2');
+
+      // Undo while the message is on screen (4 s in the app)
+      f.cam(18.8, 2.25, '#toast-2', 0.7);
+      f.tap(20.4, '#toast-2-undo');
+      marked(20.5, false);
+      f.swap(20.5, '#toast-2', null);
+      f.cam(21, 1.9, 600, 0.9);
+
+      // Home: Resume
+      f.cam(23.2, 1.14);
+      f.tap(24.7, '#back');
+      f.tl.set('#home', { opacity: 1 }, 24.8);
+      f.pop(24.9, '#show', '#home');
+      f.cam(25.3, 2, 260);
+      f.tap(27.9, '#resume');
+      f.tl.set('#player', { autoAlpha: 1, zIndex: 4 }, 28.2).fromTo('#player', { y: 844 }, { y: 0, duration: 0.55, ease: 'power3.out', immediateRender: false }, 28.2).set('#home', { autoAlpha: 0 }, 28.8);
+      f.cam(28.3, 1.14, 422, 0.7);
+      f.cam(29.8, 1.5, 0, 1.2);
+      f.done('mark-watched');
+    </script>
+  </body>
+</html>

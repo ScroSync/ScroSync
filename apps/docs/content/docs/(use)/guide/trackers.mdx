@@ -1,0 +1,83 @@
+---
+title: "Link Trakt, SIMKL or AniList to ScroSync"
+nav: "Trakt, SIMKL, AniList"
+description: "Keep your Trakt, SIMKL or AniList account in step with ScroSync, so an episode you watch counts in both places without extra work."
+icon: RefreshCw
+---
+
+After this, what you watch goes from ScroSync to your tracker, and from your tracker to ScroSync. You need an account on
+the tracker. Your ScroSync account must be in Hybrid mode.
+
+## Connect Trakt or SIMKL
+
+<Steps>
+<Step>
+
+Open **You**, then **Integrations**. Under **Trackers**, tap **Connect** next to **Trakt** or **SIMKL**.
+
+</Step>
+<Step>
+
+The website of the tracker opens. ScroSync shows a code. Enter that code on the website and approve ScroSync.
+
+</Step>
+<Step>
+
+Go back to ScroSync and tap **I've approved it**.
+
+</Step>
+</Steps>
+
+## Connect AniList
+
+<Steps>
+<Step>
+
+Open **You**, then **Integrations**. Under **Trackers**, tap **Connect** next to **AniList**.
+
+</Step>
+<Step>
+
+Approve ScroSync on the AniList page. AniList shows a long token. Copy it.
+
+</Step>
+<Step>
+
+Go back to ScroSync, paste it into **AniList token** and tap **I've approved it**.
+
+</Step>
+</Steps>
+
+## What syncs
+
+| Tracker | Watched films | Watched episodes | Resume points |
+| --- | --- | --- | --- |
+| Trakt | Yes | Yes | Episodes |
+| SIMKL | Yes | Yes | Episodes |
+| AniList | No | The number of episodes | No |
+
+- ScroSync syncs with your tracker about every 15 minutes. Tap **Sync now** to sync at once.
+- Ratings and watchlists do not sync with trackers. You can bring them in once from a file. See
+  [Import your history](/docs/guide/import-history).
+- When you mark something unwatched in ScroSync, it stays watched on the tracker. Change it there too.
+- AniList knows how many episodes you watched, but not when. ScroSync never lowers the number on AniList.
+
+## Use another account
+
+You can link one account per tracker. To change it, tap **Remove** next to the tracker, then connect again.
+
+## If something goes wrong
+
+- **"Not approved yet. Try again in a moment."** Finish the steps on the website first, then tap **I've approved it**
+  again.
+- **"This server is not set up for that tracker."** The person who runs your server has not turned it on. If that is you,
+  see [Server configuration](/docs/integrations#server-configuration).
+- **Trakt says "Connection limit reached".** A free Trakt account can link two apps like ScroSync. Remove one in your
+  Trakt settings under Apps.
+- **The connection says "Signed out".** Tap **Reconnect** and approve ScroSync again. Nothing is lost.
+- **A show does not reach AniList.** The title must be the same as the English or Japanese (romaji) title on AniList.
+
+## Next
+
+- [Import ratings and your watchlist from a file](/docs/guide/import-history)
+- [See what ScroSync does with your data](/docs/guide/privacy)
