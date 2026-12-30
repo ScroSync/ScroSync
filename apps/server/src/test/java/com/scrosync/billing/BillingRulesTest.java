@@ -47,6 +47,19 @@ class BillingRulesTest {
     }
 
     @Test
+    void onlyAReviewAccountMayUseTestPurchases() {
+        UUID reviewer = UUID.randomUUID();
+        assertThat(sandbox(false, List.of(reviewer)).acceptsSandbox(reviewer)).isTrue();
+        assertThat(sandbox(false, List.of(reviewer)).acceptsSandbox(UUID.randomUUID())).isFalse();
+        assertThat(sandbox(false, List.of()).acceptsSandbox(reviewer)).isFalse();
+        assertThat(sandbox(true, List.of()).acceptsSandbox(reviewer)).isTrue();
+    }
+
+    private static BillingSettings sandbox(boolean everyone, List<UUID> users) {
+        return new BillingSettings(true, 7, "", "", "", "", "", "", "", "", "", "", "", "", everyone, users);
+    }
+
+    @Test
     void theBestPurchaseDecides() {
         Purchase lifetime = purchase("DODO", "lifetime", "active", 0, false);
         Purchase annual = purchase("DODO", "annual", "active", 300, false);
@@ -125,7 +138,7 @@ class BillingRulesTest {
 
     private static BillingService service(String dodoWebhookKey, String iapkitWebhookSecret) {
         var settings = new BillingSettings(true, 7, "", "key", dodoWebhookKey, "http://localhost:1", "pdt_m", "pdt_a", "pdt_l",
-                "http://localhost:1", "key", iapkitWebhookSecret, "app.monthly", "app.lifetime", false);
+                "http://localhost:1", "key", iapkitWebhookSecret, "app.monthly", "app.lifetime", false, List.of());
         return new BillingService(null, settings, null, JSON);
     }
 

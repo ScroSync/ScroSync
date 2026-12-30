@@ -14,6 +14,11 @@ export const IAP_MONTHLY_ID = process.env.EXPO_PUBLIC_IAP_MONTHLY_ID ?? 'dev.scr
 export const IAP_LIFETIME_ID = process.env.EXPO_PUBLIC_IAP_LIFETIME_ID ?? 'dev.scrosync.hosted.lifetime';
 
 const isWeb = Platform.OS === 'web';
+/** The store this phone buys from. Apple does not allow the name of another store in the app. */
+export const STORE = Platform.OS === 'ios' ? 'APPLE' : 'GOOGLE';
+export const STORE_NAME = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
+/** Shown before someone signs up. Both stores want the length of the trial and what comes after it. */
+export const TRIAL_TERMS = `New accounts get 7 days free, no card needed. After that, sync and connections need a paid plan: $1.50 a month${isWeb ? ', $10 a year' : ''} or $59 once. Prices differ by country.`;
 
 /** Dodo Payments web checkout. */
 export async function startCheckout(s: BillingClient, plan: BillingPlan): Promise<string> {
@@ -45,7 +50,7 @@ export async function openUrl(url: string): Promise<void> {
 }
 
 export function manageStoreUrl(): string {
-  return Platform.OS === 'ios'
+  return STORE === 'APPLE'
     ? 'https://apps.apple.com/account/subscriptions'
     : 'https://play.google.com/store/account/subscriptions';
 }

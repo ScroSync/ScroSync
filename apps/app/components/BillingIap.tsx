@@ -7,7 +7,7 @@ import {
 } from 'expo-iap';
 import { Button, Txt } from '@/components/ui';
 import { LIFETIME_WARNING, PlanCard } from '@/components/BillingPlanCard';
-import { IAP_LIFETIME_ID, IAP_MONTHLY_ID } from '@/lib/billing';
+import { IAP_LIFETIME_ID, IAP_MONTHLY_ID, STORE_NAME } from '@/lib/billing';
 import { errorText } from '@/lib/errors';
 
 /**
@@ -60,7 +60,7 @@ export function BillingIap({ userId, api, hasPlan, onEntitled }: {
           setError('This purchase is already linked to another ScroSync account.');
           break;
         case 'test_account_restricted':
-          setError('Test purchases are not accepted on this build.');
+          setError('This account cannot use test purchases.');
           break;
         case 'invalid':
           setMessage(null);
@@ -184,20 +184,20 @@ export function BillingIap({ userId, api, hasPlan, onEntitled }: {
     : !connected
       ? 'Connecting to the store…'
       : loaded && !productsReady
-        ? 'Store products were not found. Check App Store Connect / Play Console product IDs and that this is a signed development build.'
+        ? `The plans could not be loaded from ${STORE_NAME}. Try again later.`
         : null;
 
   return (
     <>
-      <Txt variant="section">{hasPlan ? 'Switch to lifetime' : 'Choose a mobile plan'}</Txt>
+      <Txt variant="section">{hasPlan ? 'Switch to lifetime' : 'Choose a plan'}</Txt>
       <View className="gap-3">
         {hasPlan ? null : (
           <PlanCard
-            label="Mobile · Monthly"
-            price={monthlyProduct?.displayPrice ?? '$1.50'}
+            label="ScroSync Hosted · Monthly"
+            price={monthlyProduct?.displayPrice ?? '—'}
             per="/month"
-            sub={monthlyProduct ? 'Billed by Apple / Google · local store price' : '₹149/month'}
-            note="Same monthly price across web, iOS and Android."
+            sub="Renews every month until you cancel"
+            note={`Everything in ScroSync Hosted. Charged each month by ${STORE_NAME} until you cancel in your store subscriptions.`}
             featured
             cta="Subscribe monthly"
             busy={busy === 'monthly'}
@@ -206,10 +206,10 @@ export function BillingIap({ userId, api, hasPlan, onEntitled }: {
           />
         )}
         <PlanCard
-          label="Lifetime · one-time"
-          price={lifetimeProduct?.displayPrice ?? '$59'}
-          sub={lifetimeProduct ? 'Billed by Apple / Google · local store price' : '₹4,999 one-time'}
-          note="Pay once, keep hosted access."
+          label="ScroSync Hosted · Lifetime"
+          price={lifetimeProduct?.displayPrice ?? '—'}
+          sub="One payment, no renewal"
+          note={`Everything in ScroSync Hosted. Billed once by ${STORE_NAME}.`}
           {...(hasPlan ? { warning: LIFETIME_WARNING } : {})}
           cta="Get lifetime"
           busy={busy === 'lifetime'}

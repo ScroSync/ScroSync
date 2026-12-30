@@ -74,6 +74,7 @@ scrosync:
       product-monthly: ${IAPKIT_PRODUCT_MONTHLY:}
       product-lifetime: ${IAPKIT_PRODUCT_LIFETIME:}
       accept-sandbox: ${IAPKIT_ACCEPT_SANDBOX:false}
+      sandbox-users: ${IAPKIT_SANDBOX_USERS:}
   # Server key ring: legacy single key or id:base64,id2:base64 for rotation.
   master-key: ${SCROSYNC_MASTER_KEY:}
   master-keys: ${SCROSYNC_MASTER_KEYS:}

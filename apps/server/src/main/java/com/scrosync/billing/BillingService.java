@@ -456,7 +456,7 @@ public class BillingService {
         if (!envLower.equals("production") && !envLower.equals("sandbox")) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "BILLING_PROVIDER_ERROR");
         }
-        if (envLower.equals("sandbox") && !settings.iapkitAcceptSandbox()) {
+        if (envLower.equals("sandbox") && !settings.acceptsSandbox(userId)) {
             return new Confirmation("test_account_restricted", null, null, null);
         }
 
@@ -503,7 +503,7 @@ public class BillingService {
         if (!linked) {
             return new Confirmation("verification_delayed", null, null, DEFAULT_RETRY_MS);
         }
-        String envScope = settings.iapkitAcceptSandbox() ? "all" : "production";
+        String envScope = settings.acceptsSandbox(userId) ? "all" : "production";
         Entitlements entitlements = fetchEntitlements(userId, envScope, normalizedStore, productId);
         if (!entitlements.ok()) {
             return new Confirmation("verification_delayed", null, null, reportRetry(entitlements.retryAfterMs()));
@@ -620,7 +620,7 @@ public class BillingService {
         String provider = "apple".equalsIgnoreCase(store) ? "APPLE" : "google".equalsIgnoreCase(store) ? "GOOGLE" : null;
         if (provider == null) return true;
         String environment = text(event, "environment");
-        if ("sandbox".equalsIgnoreCase(environment) && !settings.iapkitAcceptSandbox()) return true;
+        if ("sandbox".equalsIgnoreCase(environment) && !settings.acceptsSandbox(userId)) return true;
         OffsetDateTime eventAt = fromEpochMillis(longValue(event, "occurredAt"));
         if (eventAt == null) eventAt = fromEpochMillis(longValue(event, "processedAt"));
         if (eventAt == null) eventAt = OffsetDateTime.now();

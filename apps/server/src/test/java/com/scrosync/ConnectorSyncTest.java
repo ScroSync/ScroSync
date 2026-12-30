@@ -178,7 +178,7 @@ class ConnectorSyncTest extends ApiTest {
         for (var refused : List.of(call("POST", "/api/v1/integrations/servers", access, server),
                 call("POST", "/api/v1/integrations/stremio/link/E", access, null),
                 call("POST", "/api/v1/integrations/plex/pin/5", access, Map.of("baseUrl", UpstreamStub.baseUrl() + "/plex")),
-                call("POST", "/api/v1/integrations/trackers/ANILIST/complete", access, Map.of("token", "t")))) {
+                call("POST", "/api/v1/integrations/trackers/SIMKL/complete", access, Map.of("deviceCode", "d")))) {
             assertThat(refused.status()).as(String.valueOf(refused.body())).isEqualTo(409);
             assertThat(refused.body().get("error").asString()).isEqualTo("E2EE_ENABLED");
         }
@@ -218,6 +218,20 @@ class ConnectorSyncTest extends ApiTest {
         assertThat(db.sql("SELECT id FROM " + schema + ".external_connections WHERE type = 'TRAKT'").query(UUID.class).list()).containsExactly(newer);
         assertThat(db.sql("SELECT connection_id || ' ' || canonical_key || ' ' || action FROM " + schema + ".media_server_pushes ORDER BY 1").query(String.class).list())
                 .containsExactly(newer + " movie:tmdb:1 WATCHED", newer + " show:tmdb:3:s1:e1 PROGRESS");
+    }
+
+    @Test
+    void theUpgradeRemovesAnilistConnections() {
+        String schema = "upgrade_" + UUID.randomUUID().toString().replace("-", "");
+        Flyway.configure().dataSource(dataSource).schemas(schema).target("20").load().migrate();
+        var user = UUID.randomUUID();
+        db.sql("INSERT INTO " + schema + ".users (id, email_hash, password_hash) VALUES (:u, :hash, 'x')").param("u", user).param("hash", "a".repeat(64)).update();
+        for (String type : List.of("ANILIST", "SIMKL")) {
+            db.sql("INSERT INTO " + schema + ".external_connections (id, user_id, type, sync_direction) VALUES (:id, :u, :type, 'TWO_WAY')")
+                    .param("id", UUID.randomUUID()).param("u", user).param("type", type).update();
+        }
+        Flyway.configure().dataSource(dataSource).schemas(schema).load().migrate();
+        assertThat(db.sql("SELECT type FROM " + schema + ".external_connections").query(String.class).list()).containsExactly("SIMKL");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.scrosync.billing;
 
-import java.util.Locale;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,7 @@ class BillingSettings {
     private final String iapkitProductMonthly;
     private final String iapkitProductLifetime;
     private final boolean iapkitAcceptSandbox;
+    private final List<UUID> iapkitSandboxUsers;
 
     BillingSettings(
             @Value("${scrosync.hosted:false}") boolean hosted,
@@ -41,7 +43,8 @@ class BillingSettings {
             @Value("${scrosync.billing.iapkit.webhook-secret:}") String iapkitWebhookSecret,
             @Value("${scrosync.billing.iapkit.product-monthly:}") String iapkitProductMonthly,
             @Value("${scrosync.billing.iapkit.product-lifetime:}") String iapkitProductLifetime,
-            @Value("${scrosync.billing.iapkit.accept-sandbox:false}") boolean iapkitAcceptSandbox) {
+            @Value("${scrosync.billing.iapkit.accept-sandbox:false}") boolean iapkitAcceptSandbox,
+            @Value("${scrosync.billing.iapkit.sandbox-users:}") List<UUID> iapkitSandboxUsers) {
         this.hosted = hosted;
         this.trialDays = Math.max(0, trialDays);
         this.appUrl = trimTrailingSlash(appUrl);
@@ -57,6 +60,7 @@ class BillingSettings {
         this.iapkitProductMonthly = nullToEmpty(iapkitProductMonthly).trim();
         this.iapkitProductLifetime = nullToEmpty(iapkitProductLifetime).trim();
         this.iapkitAcceptSandbox = iapkitAcceptSandbox;
+        this.iapkitSandboxUsers = iapkitSandboxUsers;
     }
 
     boolean hosted() {
@@ -112,8 +116,12 @@ class BillingSettings {
         return iapkitWebhookSecret;
     }
 
-    boolean iapkitAcceptSandbox() {
-        return iapkitAcceptSandbox;
+    /**
+     * App Review pays with test purchases, so its account must be allowed to. Everyone else must not on a live server: a
+     * lifetime test purchase costs nothing and gives access for good.
+     */
+    boolean acceptsSandbox(UUID userId) {
+        return iapkitAcceptSandbox || iapkitSandboxUsers.contains(userId);
     }
 
     String iapkitPlanForProduct(String productId) {

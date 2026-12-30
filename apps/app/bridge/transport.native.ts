@@ -13,7 +13,7 @@ export interface Job {
 
 interface HostSnapshot {
   job: Job | null;
-  login: { provider: string; done: () => void } | null;
+  login: { provider: string; done: (agreed: boolean) => void } | null;
 }
 
 // FIFO of adapter runs; <SvodHost/> renders the head as the one hidden WebView. One provider at a time.
@@ -58,7 +58,7 @@ export const transport: Transport = {
     });
   },
   connect(provider) {
-    return new Promise((resolve) => publish({ login: { provider, done: () => (publish({ login: null }), resolve()) } }));
+    return new Promise((resolve) => publish({ login: { provider, done: (agreed) => (publish({ login: null }), resolve(agreed)) } }));
   },
   async disconnect() {
     // Invariant 3: the cookie manager is touched only here, to sign the WebViews out; cookies are never read.

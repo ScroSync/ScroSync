@@ -1,6 +1,6 @@
 import { Menu } from './menu';
 import { ButtonLink } from './ui';
-import { CONTACT_EMAIL, DOCS_URL, GITHUB_URL, SPONSORS_URL, TRIAL_URL } from '@/lib/site';
+import { DOCS_URL, GITHUB_URL, SPONSORS_URL, TRIAL_URL } from '@/lib/site';
 
 const NAV = [
   ['Services', '/#services'],
@@ -54,7 +54,7 @@ export function SiteFooter() {
     ['Sponsor', SPONSORS_URL],
     ['Privacy policy', '/privacy'],
     ['Terms', '/terms'],
-    ['Contact', CONTACT_EMAIL ? `mailto:${CONTACT_EMAIL}` : null],
+    ['Support', '/support'],
   ];
   return (
     <footer className="border-t border-border">

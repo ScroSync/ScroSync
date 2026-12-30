@@ -100,13 +100,13 @@ Any other player can call `POST /api/v1/scrobble/{start|pause|stop}` with `Autho
 `{"type":"episode","tmdbId":1399,"season":1,"episode":2,"progress":42.5,"source":"myplayer"}` (episodes use the
 **show's** ids). `canonicalKey` or `title` work too.
 
-## Trakt, SIMKL, AniList (two-way)
+## Trakt, SIMKL (two-way)
 
-You → Integrations → Trackers. Trakt and SIMKL use a device code (enter it on their site, then *I've approved
-it*); AniList opens its authorize page and you paste the token it shows. Tokens are stored encrypted. New connections
-default to `TWO_WAY`; the background worker syncs them with the other connections.
+You → Integrations → Trackers. Both use a device code: enter it on their site, then tap *I've approved it*. Tokens
+are stored encrypted. New connections default to `TWO_WAY`; the background worker syncs them with the other
+connections.
 
-Each account has one connection per tracker. To use another Trakt, SIMKL or AniList account, remove the connection
+Each account has one connection per tracker. To use another Trakt or SIMKL account, remove the connection
 first, then connect again. ScroSync remembers which plays a tracker has, so a play that arrives late (an old play from
 an import, or one from while the tracker was down) is still sent, and only once. When a tracker ends your sign-in, the
 connection shows **Reconnect**; nothing is lost in the meantime.
@@ -119,12 +119,12 @@ connection shows **Reconnect**; nothing is lost in the meantime.
 - **SIMKL:** checks `/sync/activities` first, then pulls `/sync/all-items` with `date_from` (initial full library
   once, then incremental via the stored cursor), per-episode watched timestamps and `/sync/playback/episodes`;
   pushes `/sync/history` and `/scrobble/pause`.
-- **AniList:** pulls `MediaListCollection` progress and maps episodes 1..progress through an exact English/romaji
-  title match into cached TMDB episode coordinates; pushes episode progress, and never lowers the number AniList
-  has. AniList has no per-episode timestamp, so imports fill gaps only and never move an existing timestamp.
 
-Not available in Strict E2EE mode, because the server cannot see your history there. Each needs its client id in the
-server environment. Trakt/SIMKL histories that lack a matching TMDB/IMDB/TVDB id are skipped, not guessed.
+Not available in Strict E2EE mode, because the server cannot see your history there. Trakt needs a client id in the
+server environment. SIMKL works with one there too. Without one the app asks each user for the client ID of their own
+API app, as on the hosted service: the SIMKL API is free only for services that earn less than $150 a month. That
+client ID is stored encrypted with the sign-in, because only that app can renew it. Trakt/SIMKL
+histories that lack a matching TMDB/IMDB/TVDB id are skipped, not guessed.
 
 ## Import and export
 
@@ -166,8 +166,7 @@ run a server for other people, `SCROSYNC_BLOCK_PRIVATE_ADDRESSES=true` keeps the
 | `SCROSYNC_INTEGRATION_SYNC_INTERVAL_MS` | Background sync interval in milliseconds (default 900000; 0 disables). |
 | `SCROSYNC_BLOCK_PRIVATE_ADDRESSES` | `true` refuses media servers on private or local addresses (default `false`). |
 | `SCROSYNC_TRAKT_CLIENT_ID`, `SCROSYNC_TRAKT_CLIENT_SECRET` | Turns on Trakt. Create an app at developer.trakt.tv/apps. Trakt gives new apps no client secret; leave it empty then. |
-| `SCROSYNC_SIMKL_CLIENT_ID` | Turns on SIMKL. Create an *AUTH V2* app at simkl.com/settings/developer, for devices that sign in with a PIN. |
-| `SCROSYNC_ANILIST_CLIENT_ID` | Turns on AniList (implicit grant). |
+| `SCROSYNC_SIMKL_CLIENT_ID` | Optional. One SIMKL app for everybody on your server, so that nobody needs their own. Create an *AUTH V2* app of the type *TV, devices & command line* at simkl.com/settings/developer. |
 
 Everything else is in [Self-hosting](/docs/self-hosting).
 

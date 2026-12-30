@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="28 December 2026">
+    <LegalPage title="Privacy policy" updated="31 December 2026">
       <p>
         This policy covers this website and ScroSync Hosted, run by {LEGAL_NAME}. If you host ScroSync yourself, your
         data stays on your server and this policy does not apply to it.
@@ -49,9 +49,16 @@ export default function Privacy() {
 
       <h2>What stays on your device</h2>
       <p>
-        Your sign-ins to Netflix, Prime Video and the other streaming services. The app or browser extension reads your
-        history on your device and sends us only the plays. We never receive your streaming passwords or cookies. Your
-        encryption passphrase also never leaves your device.
+        Your sign-ins to Netflix, Prime Video and the other streaming services. We never receive your streaming passwords or
+        cookies. Your encryption passphrase also never leaves your device.
+      </p>
+
+      <h2>How we read your streaming history</h2>
+      <p>
+        Only for the services you connect, and only after you agree. Every 6 to 12 hours, while ScroSync is open, the app or
+        the browser extension opens the service with your own sign-in, in a page or tab you do not have to watch. It reads
+        what you watched or started, when, and how far you got, and sends us only that. Tap Disconnect in You, Streaming
+        services to stop it at any time.
       </p>
 
       <h2>Who else receives data</h2>
@@ -61,12 +68,13 @@ export default function Privacy() {
           library, and TMDB if you add your own token. They see your IP address and the title requested.
         </li>
         <li>
-          <strong>Services you link:</strong> Plex, Jellyfin, Emby, Trakt, SIMKL, AniList and Stremio receive the plays
+          <strong>Services you link:</strong> Plex, Jellyfin, Emby, Trakt, SIMKL and Stremio receive the plays
           you chose to sync with them.
         </li>
         <li>
           <strong>Payments:</strong> Dodo Payments receives your email address when you pay on the web. Apple or Google
-          handles purchases on a phone, and IAPKit confirms them for us.
+          handles purchases on a phone. To confirm them, IAPKit receives the number of your ScroSync account and the
+          receipt from the store.
         </li>
         <li>
           <strong>Google and Apple sign-in:</strong> if you choose it, Google or Apple learns that you use ScroSync and
@@ -80,7 +88,10 @@ export default function Privacy() {
           <strong>Hosting:</strong> the company that runs our servers stores this data for us.
         </li>
       </ul>
-      <p>We do not sell data, show ads or use analytics.</p>
+      <p>
+        The companies that work for us may use this data only to do that work, and must protect it at least as well as this
+        policy says. We do not sell data, show ads or use analytics.
+      </p>
 
       <h2>Logs and cookies</h2>
       <p>
@@ -91,8 +102,9 @@ export default function Privacy() {
       <h2>How long we keep it</h2>
       <p>
         Until you delete it. Your library stays if a trial or plan ends, so you can return. Delete your account in
-        Settings and everything above is erased from our live database at once. Payment companies keep their own records as tax
-        law requires.
+        Settings and everything above is erased from our live database at once. Copies of the database that we make before an
+        update are erased within 30 days. Payment companies keep their own records as tax law requires.{' '}
+        <TextLink href="/delete-account">How to delete your account</TextLink>, also without the app.
       </p>
 
       <h2>Your choices</h2>

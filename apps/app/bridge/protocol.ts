@@ -39,8 +39,8 @@ export interface Transport {
   kind: 'native' | 'extension';
   status(): Promise<TransportStatus>;
   run(req: RunRequest, onChunk: (items: SvodItem[]) => void): Promise<RunResult>;
-  /** Interactive: native opens the login modal; web asks the extension to request host access. */
-  connect(provider: string): Promise<void>;
+  /** Interactive: native says what it reads, then opens the login page; web asks the extension for host access. False when the user refused. */
+  connect(provider: string): Promise<boolean>;
   disconnect(provider: string): Promise<void>;
 }
 

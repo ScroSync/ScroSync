@@ -2,15 +2,15 @@ import { Badge, Button, Card, Row, Txt } from '@/components/ui';
 
 export const LIFETIME_WARNING = 'Lifetime does not stop your current plan. Cancel that plan too, or it keeps charging.';
 
-export function PlanCard({ label, price, per, sub, note, warning, featured, cta, busy, disabled, onPress }: {
-  label: string; price: string; per?: string; sub?: string; note?: string; warning?: string; featured?: boolean;
+export function PlanCard({ label, price, per, sub, note, warning, featured, badge, cta, busy, disabled, onPress }: {
+  label: string; price: string; per?: string; sub?: string; note?: string; warning?: string; featured?: boolean; badge?: string;
   cta: string; busy?: boolean; disabled?: boolean; onPress: () => void;
 }) {
   return (
     <Card tone={featured ? 'surface2' : 'surface'} className={featured ? 'border-[1.5px] border-accent' : 'border border-border'}>
       <Row className="items-center justify-between">
         <Txt variant="label" tone={featured ? 'link' : 'muted'}>{label}</Txt>
-        {featured ? <Badge label="Best value" /> : null}
+        {badge ? <Badge label={badge} /> : null}
       </Row>
       <Row className="items-baseline gap-1">
         <Txt variant="title">{price}</Txt>

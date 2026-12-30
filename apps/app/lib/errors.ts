@@ -30,6 +30,7 @@ const BY_CODE: Record<string, string> = {
   PLAN_CANCEL_FAILED: 'Your account was not deleted, because the payment provider did not confirm that your plan is cancelled. Try again in a few minutes.',
   ACCOUNT_EMAIL_MISSING: 'This account has no email address, so it cannot pay on the web.',
   TRACKER_NOT_CONFIGURED: 'This server is not set up for that tracker.',
+  TRACKER_APP_REJECTED: 'SIMKL does not accept this client ID. Copy it again, and check that the app type is "TV, devices & command line".',
   UPSTREAM_ERROR: 'The other service did not respond. Check its address and try again.',
   SYNC_RUNNING: 'This connection is syncing right now. Look again in a few minutes.',
   E2EE_ENABLED: 'Not available in Strict E2EE: the server cannot read your library there.',

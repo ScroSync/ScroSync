@@ -11,7 +11,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ConnectionsController {
 
     static final String DIRECTIONS = "INBOUND|OUTBOUND|TWO_WAY";
+    private static final String CLIENT_ID = "[A-Za-z0-9_-]{1,128}";
 
     record CreateServer(@NotBlank @Pattern(regexp = "JELLYFIN|EMBY|PLEX") String type,
                         @NotBlank @Size(max = 500) String baseUrl,
@@ -42,7 +42,10 @@ class ConnectionsController {
                         @Size(max = 128) String externalUserId,
                         @Pattern(regexp = DIRECTIONS) String syncDirection) {}
 
-    record CompleteTracker(@Size(max = 500) String deviceCode, @Size(max = 4000) String token) {}
+    /** clientId: the user's own API app at SIMKL. Without one the server's app is used. */
+    record StartTracker(@Pattern(regexp = CLIENT_ID) String clientId) {}
+
+    record CompleteTracker(@NotBlank @Size(max = 500) String deviceCode, @Pattern(regexp = CLIENT_ID) String clientId) {}
 
     record CompletePlex(@NotBlank @Size(max = 500) String baseUrl, @Pattern(regexp = DIRECTIONS) String syncDirection) {}
 
@@ -104,20 +107,18 @@ class ConnectionsController {
                 .orElseGet(() -> ResponseEntity.accepted().body(Map.of("status", "PENDING")));
     }
 
-    @PostMapping("/trackers/{type:TRAKT|SIMKL|ANILIST}/start")
-    TrackerBridge.Start trackerStart(@AuthenticationPrincipal Jwt jwt, @PathVariable String type) {
+    @PostMapping("/trackers/{type:TRAKT|SIMKL}/start")
+    TrackerBridge.Start trackerStart(@AuthenticationPrincipal Jwt jwt, @PathVariable String type,
+                                     @Valid @RequestBody(required = false) StartTracker r) {
         connectable(jwt);
-        return trackers.start(type);
+        return trackers.start(type, r == null ? null : r.clientId());
     }
 
-    /** Trakt/SIMKL: poll with the device code (202 while pending). AniList: send the pasted token. */
-    @PostMapping("/trackers/{type:TRAKT|SIMKL|ANILIST}/complete")
+    /** Poll with the device code; 202 while pending. */
+    @PostMapping("/trackers/{type:TRAKT|SIMKL}/complete")
     ResponseEntity<?> trackerComplete(@AuthenticationPrincipal Jwt jwt, @PathVariable String type, @Valid @RequestBody CompleteTracker r) {
         UUID user = connectable(jwt);
-        Optional<Map<String, Object>> credentials = type.equals("ANILIST")
-                ? Optional.ofNullable(r.token()).filter(t -> !t.isBlank()).map(t -> Map.of("token", pasted(t)))
-                : trackers.poll(type, java.util.Objects.requireNonNull(r.deviceCode(), "deviceCode"));
-        return credentials.<ResponseEntity<?>>map(c -> ResponseEntity.status(HttpStatus.CREATED)
+        return trackers.poll(type, r.deviceCode(), r.clientId()).<ResponseEntity<?>>map(c -> ResponseEntity.status(HttpStatus.CREATED)
                         .body(connections.create(user, type, null, json.valueToTree(c), null, "TWO_WAY")))
                 .orElseGet(() -> ResponseEntity.accepted().body(Map.of("status", "PENDING")));
     }

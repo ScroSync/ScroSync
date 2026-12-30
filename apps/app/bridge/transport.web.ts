@@ -156,6 +156,7 @@ export const transport: Transport = {
   },
   async connect(provider) {
     await send({ type: 'grant', provider });
+    return true;
   },
   async disconnect(provider) {
     await send({ type: 'revoke', provider });

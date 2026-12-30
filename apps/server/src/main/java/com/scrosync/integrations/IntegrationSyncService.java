@@ -56,7 +56,7 @@ public class IntegrationSyncService {
             var report = switch (c.type()) {
                 case "JELLYFIN", "EMBY" -> mediaServers.sync(user, c, creds);
                 case "PLEX" -> plex.sync(user, c, creds);
-                case "TRAKT", "SIMKL", "ANILIST" -> trackers.sync(user, c, creds);
+                case "TRAKT", "SIMKL" -> trackers.sync(user, c, creds);
                 default -> stremio.sync(user, c, creds);
             };
             connections.finish(c.id(), report.status());

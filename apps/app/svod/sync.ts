@@ -65,10 +65,11 @@ export async function signedOutProviders(s: Services): Promise<string[]> {
   return out;
 }
 
-/** Sign in to a service (native: login sheet; web: extension permission) and remember it as connected. */
-export async function connectProvider(s: Services, provider: string): Promise<void> {
-  await transport.connect(provider);
+/** Sign in to a service (native: login sheet; web: extension permission) and remember it as connected. False when the user refused. */
+export async function connectProvider(s: Services, provider: string): Promise<boolean> {
+  if (!(await transport.connect(provider))) return false;
   await s.store.setMeta(CONNECTED(provider), '1');
+  return true;
 }
 
 /** Lifts a "signed out" or "paused" stop on every device, and forgets it here so Home and the automatic sync go on. */

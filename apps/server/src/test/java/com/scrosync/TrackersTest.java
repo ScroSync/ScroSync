@@ -93,57 +93,32 @@ class TrackersTest extends ApiTest {
     }
 
     @Test
-    void anilistPushesProgressOnlyForAnExactTitleMatch() throws Exception {
+    void aUsersOwnSimklAppIsUsedInsteadOfTheServers() throws Exception {
         String access = accessToken();
-        cacheMetadata(access, metadata(1399, "tv", "Game of Thrones", "tt0944947", 121361, "/got.jpg", 60, "2011-04-17",
-                List.of(), List.of(episode(1, 1, "Winter Is Coming", "2011-04-17")), null));
-        watched(access, "show:tmdb:1399:s1:e1", "show:tmdb:1399:s1:e2", "show:tmdb:1399:s0:e1");
-        UpstreamStub.ROUTES.put("POST /anilist", (q, b) -> b.contains("SaveMediaListEntry") ? "{\"data\":{\"SaveMediaListEntry\":{\"id\":1}}}"
-                : "{\"data\":{\"Media\":{\"id\":77,\"title\":{\"english\":\"Game of Thrones\",\"romaji\":\"x\"}}}}");
-        assertThat(call("POST", "/api/v1/integrations/trackers/ANILIST/start", access, null).body().get("verificationUrl").asString())
-                .contains("client_id=anilist-client");
-        String id = call("POST", "/api/v1/integrations/trackers/ANILIST/complete", access, Map.of("token", "anilist-token")).body().get("id").asString();
-        assertThat(call("POST", "/api/v1/integrations/servers/" + id + "/sync", access, null).body().get("exported").asInt()).isEqualTo(1);
-        List<UpstreamStub.Request> saves = UpstreamStub.sent("POST", "/anilist").stream().filter(r -> r.body().contains("SaveMediaListEntry")).toList();
-        // Specials (season 0) do not count towards AniList progress.
-        assertThat(saves.getLast().body()).contains("\"id\":77").contains("\"p\":2");
-    }
+        var own = Map.of("clientId", "own-app");
+        assertThat(call("POST", "/api/v1/integrations/trackers/SIMKL/start", access, Map.of("clientId", "a&b")).status()).isEqualTo(400);
 
-    @Test
-    void anilistNeverLowersProgressAndOneOddTitleStopsNothing() throws Exception {
-        String access = accessToken();
-        for (var show : Map.of(9001, "Far Ahead", 9002, "Not Anime", 9003, "Behind", 9004, "Still Airing").entrySet()) {
-            cacheMetadata(access, metadata(show.getKey(), "tv", show.getValue(), null, null, null, 24, "2020-01-01", List.of(), List.of(), null));
+        UpstreamStub.route("POST /simkl/oauth2/device", "!401 {\"error\":\"invalid_client\"}");
+        var refused = call("POST", "/api/v1/integrations/trackers/SIMKL/start", access, own);
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.body().get("error").asString()).isEqualTo("TRACKER_APP_REJECTED");
+
+        UpstreamStub.route("POST /simkl/oauth2/device", "{\"device_code\":\"d\",\"user_code\":\"C\",\"verification_uri\":\"https://simkl.com/pin\"}");
+        assertThat(call("POST", "/api/v1/integrations/trackers/SIMKL/start", access, own).status()).isEqualTo(200);
+        assertThat(UpstreamStub.sent("POST", "/simkl/oauth2/device").getLast().body()).contains("client_id=own-app");
+        UpstreamStub.route("POST /simkl/oauth2/token", "{\"access_token\":\"t\",\"refresh_token\":\"r\",\"expires_in\":1}");
+        UpstreamStub.route("GET /simkl/sync/activities", "{\"all\":\"2026-12-03T00:00:00Z\"}");
+        UpstreamStub.route("GET /simkl/sync/all-items", "{}");
+        UpstreamStub.route("GET /simkl/sync/playback/episodes", "[]");
+        String id = connect(access, "SIMKL", Map.of("deviceCode", "d", "clientId", "own-app"));
+        // Each sync renews the sign-in, so the second one shows that the app is still known after a renewal.
+        for (int i = 0; i < 2; i++) {
+            assertThat(sync(access, id).body().get("status").asString()).isEqualTo("OK");
+            assertThat(UpstreamStub.sent("POST", "/simkl/oauth2/token").getLast().body()).contains("client_id=own-app").contains("grant_type=refresh_token");
+            var activities = UpstreamStub.sent("GET", "/simkl/sync/activities").getLast();
+            assertThat(activities.query()).contains("client_id=own-app");
+            assertThat(activities.headers().getFirst("simkl-api-key")).isEqualTo("own-app");
         }
-        watched(access, "show:imdb:tt9000001:s1:e1", "movie:tmdb:603", "show:tmdb:9001:s1:e1", "show:tmdb:9002:s1:e1",
-                "show:tmdb:9003:s1:e1", "show:tmdb:9003:s1:e2", "show:tmdb:9004:s1:e1");
-        UpstreamStub.ROUTES.put("POST /anilist", (q, b) -> {
-            // The real API refuses a date without its parts.
-            if (b.contains("MediaListCollection")) return b.contains("completedAt { year month day }") ? "{\"data\":{\"MediaListCollection\":{\"lists\":[]}}}" : "!400";
-            if (b.contains("Viewer")) return "{\"data\":{\"Viewer\":{\"id\":42}}}";
-            if (b.contains("SaveMediaListEntry")) return "{\"data\":{\"SaveMediaListEntry\":{\"id\":1}}}";
-            if (b.contains("Far Ahead")) return "{\"data\":{\"Media\":{\"id\":1,\"episodes\":28,\"title\":{\"english\":\"Far Ahead\"},\"mediaListEntry\":{\"progress\":28}}}}";
-            if (b.contains("Behind")) return "{\"data\":{\"Media\":{\"id\":3,\"episodes\":12,\"title\":{\"english\":\"Behind\"},\"mediaListEntry\":{\"progress\":1}}}}";
-            if (b.contains("Still Airing")) return "{\"data\":{\"Media\":{\"id\":4,\"episodes\":null,\"title\":{\"english\":\"Still Airing\"},\"mediaListEntry\":null}}}";
-            return "!404 {\"errors\":[{\"message\":\"Not Found.\",\"status\":404}],\"data\":{\"Media\":null}}";
-        });
-        String id = connect(access, "ANILIST", Map.of("token", "anilist-token"));
-        int before = UpstreamStub.sent("POST", "/anilist").size();
-        var report = sync(access, id);
-        assertThat(report.status()).as(String.valueOf(report.body())).isEqualTo(200);
-        assertThat(report.body().get("status").asString()).isEqualTo("OK");
-        var saves = UpstreamStub.sent("POST", "/anilist").stream().skip(before).filter(r -> r.body().contains("SaveMediaListEntry"))
-                .map(r -> json.readTree(r.body()).get("variables").toString()).toList();
-        assertThat(saves).hasSize(2).anyMatch(v -> v.contains("\"id\":3") && v.contains("\"p\":2")).anyMatch(v -> v.contains("\"id\":4") && v.contains("\"p\":1"));
-
-        // Everything is settled now: no more searches until there is a new play.
-        int settled = UpstreamStub.sent("POST", "/anilist").size();
-        sync(access, id);
-        assertThat(UpstreamStub.sent("POST", "/anilist").stream().skip(settled)).noneMatch(r -> r.body().contains("search"));
-
-        // AniList answers 400 instead of 401 when the token has expired.
-        UpstreamStub.route("POST /anilist", "!400 {\"data\":null,\"errors\":[{\"message\":\"Invalid token\",\"status\":400}]}");
-        assertThat(sync(access, id).body().get("status").asString()).isEqualTo("NEEDS_REAUTH");
     }
 
     private String connect(String access, String type, Map<String, ?> body) throws Exception {
@@ -351,29 +326,5 @@ class TrackersTest extends ApiTest {
 
         UpstreamStub.route("GET /simkl/sync/activities", "!401");
         assertThat(sync(access, id).body().get("status").asString()).isEqualTo("NEEDS_REAUTH");
-    }
-
-    @Test
-    void anilistPullFillsEpisodeGapsFromExactTitleMatch() throws Exception {
-        String access = accessToken();
-        cacheMetadata(access, metadata(1399, "tv", "Game of Thrones", "tt0944947", 121361, "/got.jpg", 60, "2011-04-17",
-                List.of(), List.of(episode(1, 1, "Winter Is Coming", "2011-04-17"), episode(1, 2, "The Kingsroad", "2011-04-24")), null));
-        UpstreamStub.ROUTES.put("POST /anilist", (q, b) -> {
-            if (b.contains("Viewer")) return "{\"data\":{\"Viewer\":{\"id\":42}}}";
-            if (b.contains("MediaListCollection") && !b.contains("completedAt { year month day }")) return "!400";
-            if (b.contains("MediaListCollection")) return """
-                    {"data":{"MediaListCollection":{"lists":[{"entries":[{"id":1,"status":"COMPLETED","progress":2,
-                      "updatedAt":1760000000,"completedAt":{"year":2025,"month":9,"day":3},"media":{"id":77,"title":{"english":"Game of Thrones","romaji":"x"},"episodes":2}}]}]}}}
-                    """;
-            if (b.contains("SaveMediaListEntry")) return "{\"data\":{\"SaveMediaListEntry\":{\"id\":1}}}";
-            return "{\"data\":{\"Media\":{\"id\":77,\"title\":{\"english\":\"Game of Thrones\",\"romaji\":\"x\"}}}}";
-        });
-        String id = call("POST", "/api/v1/integrations/trackers/ANILIST/complete", access, Map.of("token", "anilist-token")).body().get("id").asString();
-        var report = call("POST", "/api/v1/integrations/servers/" + id + "/sync", access, null);
-        assertThat(report.status()).as(String.valueOf(report.body())).isEqualTo(200);
-        assertThat(report.body().get("imported").asInt()).isEqualTo(2);
-        assertThat(state(access, "show:tmdb:1399:s1:e1").get("status").asString()).isEqualTo("completed");
-        assertThat(state(access, "show:tmdb:1399:s1:e2").get("status").asString()).isEqualTo("completed");
-        assertThat(state(access, "show:tmdb:1399:s1:e2").get("lastWatchedAt").asString()).startsWith("2025-09-03T00:00");
     }
 }

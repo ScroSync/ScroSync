@@ -25,8 +25,8 @@ other. ScroSync puts every play in one library and keeps the services you link i
 
 - **Reads streaming services on your device.** Netflix, Prime Video, Crunchyroll, YouTube, JioHotstar and Apple TV+,
   through the app or the browser extension. Your sign-ins and cookies never leave it.
-- **Syncs both ways** with Plex, Jellyfin, Emby, Trakt, SIMKL, Stremio and AniList. The latest play wins, episode by
-  episode. Kodi and mpv send their plays in.
+- **Syncs both ways** with Plex, Jellyfin, Emby, Trakt, SIMKL and Stremio. The latest play wins, episode by episode.
+  Kodi and mpv send their plays in.
 - **One show, wherever you watched it.** Half a season on one service and the rest on Plex is still one show.
 - **Imports** from Trakt, Letterboxd, IMDb and MyDramaList, and exports everything at any time.
 - **Private.** Strict E2EE mode encrypts your library on your device before it syncs. No ads, no analytics.

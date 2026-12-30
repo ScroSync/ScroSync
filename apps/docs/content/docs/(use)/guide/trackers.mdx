@@ -1,24 +1,24 @@
 ---
-title: "Link Trakt, SIMKL or AniList to ScroSync"
-nav: "Trakt, SIMKL, AniList"
-description: "Keep your Trakt, SIMKL or AniList account in step with ScroSync, so an episode you watch counts in both places without extra work."
+title: "Link Trakt or SIMKL to ScroSync"
+nav: "Trakt, SIMKL"
+description: "Keep your Trakt or SIMKL account in step with ScroSync, so an episode you watch counts in both places without extra work."
 icon: RefreshCw
 ---
 
 After this, what you watch goes from ScroSync to your tracker, and from your tracker to ScroSync. You need an account on
 the tracker. Your ScroSync account must be in Hybrid mode.
 
-## Connect Trakt or SIMKL
+## Connect Trakt
 
 <Steps>
 <Step>
 
-Open **You**, then **Integrations**. Under **Trackers**, tap **Connect** next to **Trakt** or **SIMKL**.
+Open **You**, then **Integrations**. Under **Trackers**, tap **Connect** next to **Trakt**.
 
 </Step>
 <Step>
 
-The website of the tracker opens. ScroSync shows a code. Enter that code on the website and approve ScroSync.
+The Trakt website opens. ScroSync shows a code. Enter that code on the website and approve ScroSync.
 
 </Step>
 <Step>
@@ -28,22 +28,36 @@ Go back to ScroSync and tap **I've approved it**.
 </Step>
 </Steps>
 
-## Connect AniList
+## Connect SIMKL
+
+SIMKL connects through a free API app in your own SIMKL account. You make it once. If your server has its own SIMKL app,
+ScroSync skips steps 2 and 3.
 
 <Steps>
 <Step>
 
-Open **You**, then **Integrations**. Under **Trackers**, tap **Connect** next to **AniList**.
+Open **You**, then **Integrations**. Under **Trackers**, tap **Connect** next to **SIMKL**.
 
 </Step>
 <Step>
 
-Approve ScroSync on the AniList page. AniList shows a long token. Copy it.
+Open the [SIMKL developer settings](https://simkl.com/settings/developer/) and create an AUTH V2 app. Any name works. As
+type, choose **TV, devices & command line**.
 
 </Step>
 <Step>
 
-Go back to ScroSync, paste it into **AniList token** and tap **I've approved it**.
+Copy the **Client ID** of the app, paste it into ScroSync and tap **Continue**.
+
+</Step>
+<Step>
+
+The SIMKL website opens. ScroSync shows a code. Enter that code on the website and approve your app.
+
+</Step>
+<Step>
+
+Go back to ScroSync and tap **I've approved it**.
 
 </Step>
 </Steps>
@@ -54,13 +68,11 @@ Go back to ScroSync, paste it into **AniList token** and tap **I've approved it*
 | --- | --- | --- | --- |
 | Trakt | Yes | Yes | Episodes |
 | SIMKL | Yes | Yes | Episodes |
-| AniList | No | The number of episodes | No |
 
 - ScroSync syncs with your tracker about every 15 minutes. Tap **Sync now** to sync at once.
 - Ratings and watchlists do not sync with trackers. You can bring them in once from a file. See
   [Import your history](/docs/guide/import-history).
 - When you mark something unwatched in ScroSync, it stays watched on the tracker. Change it there too.
-- AniList knows how many episodes you watched, but not when. ScroSync never lowers the number on AniList.
 
 ## Use another account
 
@@ -70,12 +82,13 @@ You can link one account per tracker. To change it, tap **Remove** next to the t
 
 - **"Not approved yet. Try again in a moment."** Finish the steps on the website first, then tap **I've approved it**
   again.
+- **"SIMKL does not accept this client ID."** Copy it again from the SIMKL developer settings. If it still fails, the app
+  has another type. The type cannot change, so create a new app with the type **TV, devices & command line**.
 - **"This server is not set up for that tracker."** The person who runs your server has not turned it on. If that is you,
   see [Server configuration](/docs/integrations#server-configuration).
 - **Trakt says "Connection limit reached".** A free Trakt account can link two apps like ScroSync. Remove one in your
   Trakt settings under Apps.
 - **The connection says "Signed out".** Tap **Reconnect** and approve ScroSync again. Nothing is lost.
-- **A show does not reach AniList.** The title must be the same as the English or Japanese (romaji) title on AniList.
 
 ## Next
 

@@ -6,7 +6,7 @@ export const revalidate = false;
 // The prices are a second copy of PRICES in apps/web/lib/site.ts. Change both together.
 const intro = `# ScroSync
 
-> ScroSync is an open source (AGPL-3.0) app that keeps your watch history from streaming services, media servers and players in one library. It reads Netflix, Prime Video, Crunchyroll, YouTube, JioHotstar and Apple TV+ on the user's own device, and syncs with Plex, Jellyfin, Emby, Stremio, Trakt, SIMKL and AniList.
+> ScroSync is an open source (AGPL-3.0) app that keeps your watch history from streaming services, media servers and players in one library. It reads Netflix, Prime Video, Crunchyroll, YouTube, JioHotstar and Apple TV+ on the user's own device, and syncs with Plex, Jellyfin, Emby, Stremio, Trakt and SIMKL.
 
 - Hosted: 7-day free trial without a card, then $1.50 a month, $10 a year or $59 once.
 - Self-hosted: free with Docker Compose, with every feature.
