@@ -3,8 +3,8 @@ import type { RunResult, SvodItem } from '@scrosync/adapters';
 import { host } from '../bridge/transport.native';
 import { openSession, signInTo, signOutOf, unsentChanges } from '../storage/account';
 import { localApiKeys, saveTmdbToken } from '../storage/metadataKeys';
-import { createServices, type Services } from '../storage/services';
-import { syncProvider } from '../svod/sync';
+import { createServices, isUnsafeAddress, type Services } from '../storage/services';
+import { connectProvider, connectedProviders, syncProvider } from '../svod/sync';
 import { device, fakeServer, movie } from './device';
 
 const A = { email: 'a@x.test', password: 'pw' };
@@ -258,4 +258,31 @@ it('keeps the library when its owner comes back with Google instead of the passw
   expect(await titles(back)).toEqual(['movie:tmdb:1']);
   expect(await back.store.getMeta('account')).toBe(A.email);
   expect(device.asked).toEqual([]);
+});
+
+it('connects a streaming service only after the user agreed to what it reads', async () => {
+  const s = await signedInAsA();
+  const answer = async (agreed: boolean) => {
+    const connecting = connectProvider(s, 'netflix');
+    host.snapshot().login!.done(agreed);
+    return connecting;
+  };
+  expect(await answer(false)).toBe(false);
+  expect(await connectedProviders(s)).toEqual([]);
+  expect(await answer(true)).toBe(true);
+  expect(await connectedProviders(s)).toEqual(['netflix']);
+});
+
+it('sends nothing over an open connection outside the home network', async () => {
+  const s = await openSession(signedOut, 'http://scrosync.example.com');
+  await expect(signInTo(s, A)).rejects.toThrow('not encrypted');
+  expect(server.log).toEqual([]);
+
+  for (const host of ['scrosync.example.com', '203.0.113.7:8080', '172.32.0.1', '100.128.0.1', '[2001:db8::1]', '192.168.1.5.example.com']) {
+    expect(isUnsafeAddress(`http://${host}/api`), host).toBe(true);
+  }
+  for (const host of ['localhost:8080', '10.0.2.2:8080', '192.168.1.5', '172.16.0.9', '100.64.0.1', 'nas', 'nas.local', 'box.tail1.ts.net', '[::1]:8080', '[fd00::5]']) {
+    expect(isUnsafeAddress(`http://${host}/api`), host).toBe(false);
+  }
+  expect(isUnsafeAddress('https://scrosync.example.com')).toBe(false);
 });

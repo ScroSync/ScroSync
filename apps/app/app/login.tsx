@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Link, Redirect } from 'expo-router';
 import type { SocialProof, SocialProvider } from '@scrosync/core';
+import { LegalLinks } from '@/components/LegalLinks';
 import { SocialButton } from '@/components/SocialButton';
 import { Button, Field, Icon, Illustration, Screen, Segmented, Txt, useTheme } from '@/components/ui';
+import { TRIAL_TERMS } from '@/lib/billing';
 import { errorCode, errorText } from '@/lib/errors';
+import { HOSTED_SERVER } from '@/lib/links';
 import { NOT_COMPLETED, PROVIDER_NAME, askProvider, hasReturned, takeReturn } from '@/lib/social';
 import type { Credentials } from '@/storage/account';
 import { useServices } from '@/storage/ServicesProvider';
@@ -138,6 +141,14 @@ export default function Login() {
         disabled={busy || !email || (mode === 0 ? password.length < 12 : !password)}
         busy={busy}
       />
+      {/* In both modes, because Google and Apple create an account from either. */}
+      {server.trim() === HOSTED_SERVER ? (
+        <>
+          <Txt variant="sub" tone="muted">{TRIAL_TERMS}</Txt>
+          <Txt variant="sub" tone="muted">By creating an account you agree to the terms of use. The privacy policy says what we store.</Txt>
+          <LegalLinks />
+        </>
+      ) : null}
       <Txt variant="sub" tone="muted">
         This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. TV data from TVmaze and Wikipedia summaries are licensed under CC BY-SA 4.0; Wikidata data is CC0.
       </Txt>

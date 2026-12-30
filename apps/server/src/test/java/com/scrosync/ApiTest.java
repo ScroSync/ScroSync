@@ -69,8 +69,6 @@ abstract class ApiTest {
         registry.add("scrosync.trakt.client-secret", () -> "trakt-secret");
         registry.add("scrosync.simkl.url", () -> UpstreamStub.baseUrl() + "/simkl");
         registry.add("scrosync.simkl.client-id", () -> "simkl-client");
-        registry.add("scrosync.anilist.url", () -> UpstreamStub.baseUrl() + "/anilist");
-        registry.add("scrosync.anilist.client-id", () -> "anilist-client");
         registry.add("scrosync.google.client-id", () -> "google-client");
         registry.add("scrosync.google.keys-url", () -> UpstreamStub.baseUrl() + "/google/keys");
         registry.add("scrosync.apple.client-id", () -> "apple-client");

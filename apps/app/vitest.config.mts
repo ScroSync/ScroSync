@@ -6,6 +6,7 @@ const device = here('./test/device.ts');
 
 /** Tests run the real app code in Node. Native modules come from test/device.ts. */
 export default defineConfig({
+  define: { __DEV__: true },
   resolve: {
     alias: [
       { find: '@/bridge/transport', replacement: here('./bridge/transport.native.ts') },

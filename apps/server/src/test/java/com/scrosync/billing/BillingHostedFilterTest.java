@@ -2,6 +2,7 @@ package com.scrosync.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -61,6 +62,6 @@ class BillingHostedFilterTest {
     private static BillingSettings settings(boolean hosted) {
         return new BillingSettings(hosted, 7, "https://app.example", "key", "whsec_AAAA", "https://live.dodopayments.com",
                 "pdt_m", "pdt_a", "pdt_l", "https://kit.openiap.dev", "openiap-kit_sk_test", "webhook-secret",
-                "dev.scrosync.hosted.monthly", "dev.scrosync.hosted.lifetime", true);
+                "dev.scrosync.hosted.monthly", "dev.scrosync.hosted.lifetime", true, List.of());
     }
 }

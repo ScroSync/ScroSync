@@ -7,7 +7,8 @@ import { BillingIap } from '@/components/BillingIap';
 import { LegalLinks } from '@/components/LegalLinks';
 import { LIFETIME_WARNING, PlanCard } from '@/components/BillingPlanCard';
 import {
-  checkoutResult, fetchBillingStatus, formatDate, manageStoreUrl, openCustomerPortal, openUrl, planLabel, renews, startCheckout,
+  STORE, STORE_NAME, checkoutResult, fetchBillingStatus, formatDate, manageStoreUrl, openCustomerPortal, openUrl, planLabel, renews,
+  startCheckout,
   type CheckoutReturn,
 } from '@/lib/billing';
 import { errorText } from '@/lib/errors';
@@ -35,7 +36,7 @@ function statusDetail(st: BillingStatus): string {
     return `Full hosted access until ${formatDate(st.trialEndsAt)}. Choose a plan before the trial ends to keep syncing and connectors running.`;
   }
   if (st.state === 'LIFETIME') {
-    return 'Hosted access stays active for this account under fair use. If you still have a monthly or annual plan, cancel it in Manage billing or in the store: it does not stop on its own.';
+    return 'Hosted access stays active for this account under fair use. If you still have a monthly or annual plan, cancel it where you bought it: it does not stop on its own.';
   }
   if (st.state === 'ACTIVE') {
     if (st.cancelAtPeriodEnd) {
@@ -50,10 +51,10 @@ function statusDetail(st: BillingStatus): string {
     return `A renewal payment failed. Access continues until ${formatDate(st.currentPeriodEnd)}. Update your payment method to avoid losing hosted access.`;
   }
   if (st.state === 'ON_HOLD') {
-    return 'Your last payment failed, so hosted sync and connectors are paused. Update your card in Manage billing, or cancel there and choose a new plan.';
+    return 'Your last payment failed, so hosted sync and connectors are paused. Update your card where you bought the plan, or cancel there and choose a new one.';
   }
   if (st.state === 'PAUSED') {
-    return 'Your plan is paused, and hosted sync and connectors with it. Resume it in Manage billing, or cancel there and choose a new plan.';
+    return 'Your plan is paused, and hosted sync and connectors with it. Resume it where you bought it, or cancel there and choose a new one.';
   }
   if (st.state === 'CANCELLED' || st.state === 'EXPIRED') {
     return 'Hosted sync, connectors and integrations are paused. Your local library stays on this device. Subscribe again to resume.';
@@ -201,7 +202,8 @@ export default function Billing() {
           <Badge label={status.state.replace(/_/g, ' ')} tone={statusTone(status)} />
         </Row>
         <Txt tone="muted">{statusDetail(status)}</Txt>
-        {status.canManageBilling ? (
+        {/* The portal takes cards, and both stores refuse a phone app that leads to another way to pay. */}
+        {isWeb && status.canManageBilling ? (
           <Button
             label="Manage billing & cancel"
             kind="outline"
@@ -212,7 +214,7 @@ export default function Billing() {
             className="mt-1 self-stretch"
           />
         ) : null}
-        {nativeStore && status.provider && status.provider !== 'DODO' ? (
+        {nativeStore && status.provider === STORE ? (
           <Button
             label="Manage store subscription"
             kind="outline"
@@ -220,6 +222,9 @@ export default function Billing() {
             onPress={() => void openUrl(manageStoreUrl())}
             className="mt-1 self-stretch"
           />
+        ) : null}
+        {nativeStore && status.provider && status.provider !== STORE ? (
+          <Txt variant="sub" tone="muted">This plan was not bought in {STORE_NAME}. It is managed where you bought it.</Txt>
         ) : null}
       </Card>
 
@@ -255,6 +260,7 @@ export default function Billing() {
                   sub="₹899/year"
                   note="~$0.83/month · billed yearly by Dodo Payments"
                   featured
+                  badge="Best value"
                   cta="Subscribe annual"
                   busy={busyPlan === 'annual'}
                   disabled={busy}
@@ -292,9 +298,11 @@ export default function Billing() {
 
       <Card>
         <Txt variant="sub" tone="muted">
-          One plan, all hosted features. 7-day free trial, no free hosted tier. Cancel anytime; no refunds. Cancellation
-          stops the next billing cycle and access continues until the end of the paid period. Mobile purchases are billed
-          and refunded by Apple / Google under their policies. Self-hosted ScroSync is free forever.
+          One plan, all hosted features. 7-day free trial, no free hosted tier. Cancel anytime: that stops the next billing
+          cycle, and access continues until the end of the paid period.{' '}
+          {isWeb
+            ? 'No refunds, unless the law where you live gives you that right. Self-hosted ScroSync is free forever.'
+            : `Purchases here are billed and refunded by ${STORE_NAME}.`}
         </Txt>
       </Card>
       <LegalLinks />

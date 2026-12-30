@@ -78,7 +78,7 @@ export default function Providers() {
     setBusy(null);
   };
   const signIn = async (provider: string) => {
-    await connectProvider(s, provider);
+    if (!(await connectProvider(s, provider))) return;
     if (statuses.get(provider)?.status === 'NEEDS_REAUTH') await resumeProvider(s, provider);
   };
 

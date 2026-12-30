@@ -18,6 +18,7 @@ import {
 } from '@scrosync/core';
 import { openDriver } from './driver';
 import { METADATA_MAX_AGE_MS } from './compliance';
+import { HOSTED_SERVER } from '@/lib/links';
 import { MetadataUnavailableError } from '@/lib/metadataRetry';
 import { refreshMetadata } from './metadata';
 import { secrets } from './secrets';
@@ -128,7 +129,16 @@ class OwnerSyncEngine extends SyncEngine {
 }
 
 export async function defaultServerUrl(): Promise<string> {
-  return (await secrets.get('serverUrl')) ?? process.env.EXPO_PUBLIC_SERVER_URL ?? (isWeb ? globalThis.location.origin : 'http://localhost:8080');
+  return (await secrets.get('serverUrl')) ?? process.env.EXPO_PUBLIC_SERVER_URL ?? (isWeb ? globalThis.location.origin : __DEV__ ? 'http://localhost:8080' : HOSTED_SERVER);
+}
+
+const LOCAL_NAME = /^[^.]+$|\.(local|localhost|lan|home|internal|arpa|test|ts\.net)$/;
+const LOCAL_ADDRESS = /^(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.[\d.]+$|^\[(::1|f[cd]|fe[89ab])/;
+
+/** http:// is fine inside a home network or a VPN. Over the internet it would show the password and the library to others. */
+export function isUnsafeAddress(url: string): boolean {
+  const host = /^http:\/\/(\[[^\]]*\]|[^/:?#]*)/i.exec(url)?.[1]?.toLowerCase();
+  return host != null && !(host.startsWith('[') || /^[\d.]+$/.test(host) ? LOCAL_ADDRESS : LOCAL_NAME).test(host);
 }
 
 /** Headless-safe: used by the React tree and by the native background task alike. */
@@ -149,6 +159,8 @@ export async function createServices(onSignedOut?: () => void, server?: string):
     web: isWeb,
     fetch: async (...request: Parameters<typeof fetch>) => {
       assertLive(own);
+      // Android lets the app use http:// anywhere, because its settings cannot name address ranges. iOS refuses by itself.
+      if (!isWeb && isUnsafeAddress(serverUrl)) throw new Error('This server address is not encrypted. Use one that starts with https://.');
       return fetch(...request);
     },
     loadRefreshToken: () => secrets.get(REFRESH_KEY),

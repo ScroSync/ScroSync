@@ -42,7 +42,6 @@ const SYNC = [
   { names: 'Plex, Jellyfin, Emby', what: 'Plays, and resume points for episodes', both: true, docs: '/guide/media-servers' },
   { names: 'Trakt, SIMKL', what: 'Plays, and resume points for episodes', both: true, docs: '/guide/trackers' },
   { names: 'Stremio', what: 'Watched and resume points. Your lists show up as catalogs.', both: true, docs: '/guide/stremio' },
-  { names: 'AniList', what: 'Episode counts', both: true, docs: '/guide/trackers#connect-anilist' },
   { names: 'Kodi, mpv', what: 'Plays, into ScroSync', both: false, docs: '/integrations#mpv-and-kodi' },
 ];
 
@@ -63,7 +62,7 @@ const PEOPLE: { who: string; what: string; icon: IconName; link: string; docs: s
     docs: '/guide/media-servers',
   },
   {
-    who: 'You keep a log on Trakt, SIMKL or AniList',
+    who: 'You keep a log on Trakt or SIMKL',
     what: 'Stop ticking off episodes by hand. Plays from your streaming services and your media server go to your tracker by themselves. What you mark over there comes back.',
     icon: 'repeat',
     link: 'Link your tracker',
@@ -163,6 +162,15 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   {
     q: 'Do I need a TMDB account?',
     a: 'No. Titles come from Wikidata, TVmaze and Wikipedia. You can add your own free TMDB token in Settings for movie posters, trending titles and better matching.',
+  },
+  {
+    q: 'Do I need an API key for SIMKL?',
+    a: (
+      <>
+        Yes, a free client ID from your own SIMKL account. You make it once and paste it when you connect. Trakt, Plex and
+        Stremio need none. <TextLink href={`${DOCS_URL}/guide/trackers#connect-simkl`}>How to connect a tracker</TextLink>
+      </>
+    ),
   },
   {
     q: 'Which devices does it run on?',

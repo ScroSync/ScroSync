@@ -28,6 +28,7 @@ export default function Settings() {
   const [tmdb, setTmdb] = useState('');
   const [hasTmdb, setHasTmdb] = useState(false);
   const [deletePass, setDeletePass] = useState('');
+  const [skipApple, setSkipApple] = useState(false);
   const themePref = useLive((x) => x.store.getMeta('themePreference'));
   const themeIndex = themePref === 'light' ? 1 : themePref === 'dark' ? 2 : 0;
   const loadKeys = () =>
@@ -58,9 +59,10 @@ export default function Settings() {
     await s.signOut();
     router.replace('/login');
   };
-  // Without a password, a fresh sign-in at Google or Apple proves who asks. Apple first: only that lets the server revoke it there.
+  // A fresh sign-in at Apple comes first, also with a password: only that lets the server revoke it there, as the App Store asks.
   const signIn = account?.signIn ?? ['PASSWORD'];
-  const deleteWith = signIn.includes('PASSWORD') ? null : (['APPLE', 'GOOGLE'] as const).find((p) => signIn.includes(p));
+  const hasPassword = signIn.includes('PASSWORD');
+  const deleteWith = signIn.includes('APPLE') && !skipApple ? 'APPLE' : hasPassword ? null : 'GOOGLE';
   useEffect(() => {
     const back = takeReturn('delete'); // web: confirmed before the page left for the provider
     if (back) void run(() => (back.proof ? deleteAccount(back.proof) : Promise.reject(new Error(NOT_COMPLETED))));
@@ -285,6 +287,9 @@ export default function Settings() {
         ) : (
           <Field icon="key-round" label="Password (to delete account)" value={deletePass} onChangeText={setDeletePass} secureTextEntry autoCapitalize="none" />
         )}
+        {deleteWith === 'APPLE' && hasPassword ? (
+          <Txt variant="sub" tone="link" weight={600} accessibilityRole="button" onPress={() => setSkipApple(true)}>Use your password instead</Txt>
+        ) : null}
         {!deleteWith && signIn.includes('APPLE') ? (
           <Txt variant="sub" tone="muted">Afterwards, remove ScroSync under Sign in with Apple in your Apple Account settings.</Txt>
         ) : null}
@@ -297,7 +302,7 @@ export default function Settings() {
             void run(async () => {
               const billing = await fetchBillingStatus({ api: s.api });
               const plans = billing?.provider
-                ? ' A web plan is cancelled now, with no refund for the time left. A plan from the App Store or Google Play keeps charging until you cancel it in the store.'
+                ? ' A web plan is cancelled now, with no refund for the time left. A plan bought in an app store keeps charging until you cancel it in that store.'
                 : '';
               const ok = await confirm('Delete account?', `This permanently deletes your account, library, encrypted data, connector credentials and tokens from the server. This device is signed out and its local data is cleared.${plans}`);
               if (!ok) return;

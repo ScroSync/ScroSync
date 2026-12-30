@@ -36,7 +36,8 @@ const PRODUCT = {
 const INCLUDED = [
   'Six streaming services: Netflix, Prime Video, JioHotstar, Apple TV+, Crunchyroll, YouTube',
   'Plex, Jellyfin, Emby, Kodi and mpv',
-  'Trakt, SIMKL, AniList and the Stremio addon',
+  'Trakt and the Stremio addon',
+  'SIMKL, with a free API app from your own account there',
   'One library on iPhone, Android and the web',
   'Calendar, lists, stats and ratings',
   'Hybrid and Strict E2EE privacy modes',

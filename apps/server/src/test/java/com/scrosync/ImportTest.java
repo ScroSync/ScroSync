@@ -97,7 +97,7 @@ class ImportTest extends ApiTest {
         String access = accessToken();
         UUID user = userId(access);
         List<Scrobble> tracker = List.of(play("trakt", "movie:tmdb:702", NOVEMBER),
-                new Scrobble("anilist", "show:tmdb:7:s1:e1", Action.WATCHED, 100.0, NOVEMBER, "Show", "unknown"),
+                new Scrobble("simkl", "show:tmdb:7:s1:e1", Action.WATCHED, 100.0, NOVEMBER, "Show", "unknown"),
                 new Scrobble("trakt", "show:tmdb:7:s1:e2", Action.PAUSE, 40.0, NOVEMBER, "Show", "exact"),
                 new Scrobble("plex", "movie:tmdb:703", Action.WATCHED, 100.0, null, "No date", "unknown"));
         scrobbles.apply(user, tracker);
@@ -108,8 +108,8 @@ class ImportTest extends ApiTest {
         assertThat(rev(access)).isEqualTo(rev);
         assertThat(call("GET", "/api/v1/library/stats", access, null).body().get("plays").asInt()).isZero();
 
-        // AniList dates the whole show: another episode must not bring this one back.
-        scrobbles.apply(user, List.of(new Scrobble("anilist", "show:tmdb:7:s1:e1", Action.WATCHED, 100.0, OffsetDateTime.now().plusMinutes(1), "Show", "unknown")));
+        // A play without an exact time may be dated by the whole show: another episode must not bring this one back.
+        scrobbles.apply(user, List.of(new Scrobble("simkl", "show:tmdb:7:s1:e1", Action.WATCHED, 100.0, OffsetDateTime.now().plusMinutes(1), "Show", "unknown")));
         // Putting the title back on the watchlist does not bring the play back either.
         scrobbles.watchlist(user, "movie:tmdb:702", true);
         scrobbles.apply(user, tracker);

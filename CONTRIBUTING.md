@@ -58,7 +58,7 @@ Design tokens are in [DESIGN.md](DESIGN.md).
 ## Rules the code keeps
 
 1. The server never calls commercial streaming services. Only Jellyfin, Plex, Emby, Stremio and the opt-in trackers
-   (Trakt, SIMKL, AniList) talk to it.
+   (Trakt, SIMKL) talk to it.
 2. On mobile, streaming-service WebViews run in the foreground only, never inside a background task.
 3. Cookies never leave the WebView or the provider's tab. Requests run in the provider's origin with the page's own
    credentials.
@@ -100,7 +100,8 @@ Self-hosted stacks leave it off, so every `/api/v1/billing/*` endpoint returns 4
 - **Mobile:** App Store and Google Play purchases use expo-iap (OpenIAP) with IAPKit verification. Set
   `IAPKIT_SECRET_KEY`, `IAPKIT_WEBHOOK_SECRET`, the IAPKit product ids and `EXPO_PUBLIC_IAP_*`. Point IAPKit lifecycle
   notifications at `/api/v1/billing/webhook/iapkit`, and configure App Store Server Notifications V2 and Google RTDN at
-  the IAPKit lifecycle URL. Without the webhook secret, store purchases are not confirmed.
+  the IAPKit lifecycle URL. Without the webhook secret, store purchases are not confirmed. Test purchases are refused
+  unless the account is in `IAPKIT_SANDBOX_USERS`: App Review needs that. See [Publishing the phone app](apps/app/STORE.md).
 - **Trial:** hosted plans get 7 days. When the trial or subscription ends, hosted data APIs return 402
   `BILLING_REQUIRED`; account deletion, export, billing, and removing tokens and media servers stay available. A web
   plan that renews keeps access for three more days, because some payments are confirmed that late.

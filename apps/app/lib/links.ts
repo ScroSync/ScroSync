@@ -4,5 +4,7 @@ export const SPONSORS_URL = process.env.EXPO_PUBLIC_GITHUB_SPONSORS_URL || null;
 export const EXTENSION_URL = process.env.EXPO_PUBLIC_EXTENSION_URL || null;
 /** Site with the privacy policy and the terms of the hosted service. */
 export const LEGAL_URL = process.env.EXPO_PUBLIC_LEGAL_URL || 'https://scrosync.com';
+/** Address of ScroSync Hosted: the server of a phone app from the stores. Its terms, trial and prices apply to no other server. */
+export const HOSTED_SERVER = 'https://api.scrosync.com';
 /** Source of the code this build runs (GNU AGPL section 13). A server running changed code must point this at its own source. */
 export const SOURCE_URL = process.env.EXPO_PUBLIC_SOURCE_URL || 'https://github.com/scrosync/scrosync';

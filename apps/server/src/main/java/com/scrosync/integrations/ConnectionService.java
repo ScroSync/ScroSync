@@ -83,7 +83,7 @@ public class ConnectionService {
         UUID id = db.sql("""
                 INSERT INTO external_connections (id, user_id, type, base_url, encrypted_credentials, external_user_id, sync_direction, status)
                 SELECT :id, id, :type, :url, :creds, :ext, :dir, 'NEW' FROM users WHERE id = :user AND privacy_mode <> 'E2EE' FOR SHARE
-                ON CONFLICT (user_id, type) WHERE type IN ('TRAKT', 'SIMKL', 'ANILIST')
+                ON CONFLICT (user_id, type) WHERE type IN ('TRAKT', 'SIMKL')
                     DO UPDATE SET encrypted_credentials = EXCLUDED.encrypted_credentials, status = 'NEW', last_attempt_at = NULL
                 RETURNING id
                 """).param("id", UUID.randomUUID()).param("user", user).param("type", type)

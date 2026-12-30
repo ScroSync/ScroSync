@@ -241,7 +241,7 @@ export default function Setup() {
         <>
           <Illustration name="services" />
           <Txt variant="title">Connect services</Txt>
-          <Txt tone="muted">Sign in to the services you use. History syncs on its own after that.</Txt>
+          <Txt tone="muted">Sign in to the services you use. ScroSync then reads your history there every 6 to 12 hours, while it is open.</Txt>
           {needsExtension ? <ExtensionCard /> : null}
           <View className="flex-row flex-wrap gap-2">
             {(needsExtension ? [] : STREAMING).map((id) => {
@@ -268,7 +268,7 @@ export default function Setup() {
             })}
           </View>
           {error ? <Txt tone="danger">{error}</Txt> : null}
-          <Txt variant="sub" tone="muted">Plex, Jellyfin, Emby, Stremio, Trakt, SIMKL and AniList connect later in You › Integrations.</Txt>
+          <Txt variant="sub" tone="muted">Plex, Jellyfin, Emby, Stremio, Trakt and SIMKL connect later in You › Integrations.</Txt>
           <Button label="Continue" onPress={next} className="self-stretch" />
         </>
       ) : null}

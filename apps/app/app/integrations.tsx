@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { z } from 'zod';
 import { Button, Card, Chip, Divider, Field, ListRow, Row, Screen, Section, Txt } from '@/components/ui';
-import { errorText } from '@/lib/errors';
+import { errorCode, errorText } from '@/lib/errors';
 import { confirm } from '@/lib/media';
 import { useServices } from '@/storage/ServicesProvider';
 import { deleteSyncedSecret, getSyncedSecret, saveSyncedSecret, scrobbleTokenSecretName, syncSecrets } from '@/storage/secretsSync';
@@ -12,7 +12,9 @@ type Scope = (typeof SCOPES)[number];
 const LABEL: Record<Scope, string> = { STREMIO_ADDON: 'Stremio addon', WEBHOOK_JELLYFIN: 'Jellyfin webhook', WEBHOOK_PLEX: 'Plex / Tautulli webhook', WEBHOOK_EMBY: 'Emby webhook', SCROBBLE_API: 'Scrobble API (mpv, Kodi)' };
 const DIRECTIONS = ['INBOUND', 'TWO_WAY', 'OUTBOUND'] as const;
 const DIR_LABEL: Record<string, string> = { INBOUND: 'Import only', TWO_WAY: 'Two-way', OUTBOUND: 'Export only' };
-const TRACKER_NAME: Record<string, string> = { TRAKT: 'Trakt', SIMKL: 'SIMKL', ANILIST: 'AniList' };
+const TRACKER_NAME: Record<string, string> = { TRAKT: 'Trakt', SIMKL: 'SIMKL' };
+/** SIMKL is free only for services that earn little, so a server without its own app asks each user for theirs. */
+const SIMKL_SETTINGS = 'https://simkl.com/settings/developer/';
 const pretty = (type: string) => type.charAt(0) + type.slice(1).toLowerCase();
 
 const TokenInfo = z.array(z.object({ id: z.string(), scope: z.string(), label: z.string().nullish(), revoked: z.boolean(), lastUsedAt: z.string().nullish() }));
@@ -29,7 +31,9 @@ export default function Integrations() {
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [form, setForm] = useState({ type: 'JELLYFIN', baseUrl: '', token: '', externalUserId: '', syncDirection: 'TWO_WAY' as string });
-  const [tracker, setTracker] = useState<{ type: string; userCode?: string | null; verificationUrl: string; deviceCode?: string | null; token: string } | null>(null);
+  const [tracker, setTracker] = useState<{ type: string; userCode?: string | null; verificationUrl: string; deviceCode?: string | null; clientId?: string } | null>(null);
+  /** The client ID being typed, or null while the form is closed. */
+  const [simklApp, setSimklApp] = useState<string | null>(null);
   const [pending, setPending] = useState<{ kind: 'plex'; id: number; authUrl: string } | { kind: 'stremio'; code: string; link: string } | null>(null);
 
   const run = async (fn: () => Promise<void>) => {
@@ -74,10 +78,18 @@ export default function Integrations() {
       await s.api.request('DELETE', `/api/v1/integrations/servers/${id}`);
       await load();
     });
-  const connectTracker = (type: string) =>
+  const connectTracker = (type: string, clientId?: string) =>
     run(async () => {
-      const r = await s.api.request('POST', `/api/v1/integrations/trackers/${type}/start`, undefined, z.object({ userCode: z.string().nullish(), verificationUrl: z.string(), deviceCode: z.string().nullish() }));
-      setTracker({ type, ...r, token: '' });
+      setTracker(null);
+      if (!clientId) setSimklApp(null);
+      const start = s.api.request('POST', `/api/v1/integrations/trackers/${type}/start`, clientId ? { clientId } : undefined, z.object({ userCode: z.string().nullish(), verificationUrl: z.string(), deviceCode: z.string().nullish() }));
+      const r = await start.catch((e) => {
+        if (clientId || type !== 'SIMKL' || errorCode(e) !== 'TRACKER_NOT_CONFIGURED') throw e;
+        return null;
+      });
+      if (!r) return setSimklApp('');
+      setSimklApp(null);
+      setTracker({ type, ...r, clientId });
       await Linking.openURL(r.verificationUrl);
     });
   const statusOf = (c: z.infer<typeof Connection>) =>
@@ -193,7 +205,7 @@ export default function Integrations() {
 
       <View className="gap-1">
         <Section title="Trackers" />
-        <Txt variant="sub" tone="muted">Syncs watch history and episode progress both ways with Trakt, SIMKL or AniList. Off in Strict E2EE.</Txt>
+        <Txt variant="sub" tone="muted">Syncs watch history and episode progress both ways with Trakt or SIMKL. Off in Strict E2EE.</Txt>
       </View>
       <Card padded={false}>
         {Object.entries(TRACKER_NAME).map(([type, name], i) => {
@@ -211,12 +223,23 @@ export default function Integrations() {
           );
         })}
       </Card>
+      {simklApp != null ? (
+        <Card>
+          <Txt variant="label" tone="muted">Your own SIMKL app</Txt>
+          <Txt>SIMKL connects through a free API app in your own account. You make it once.</Txt>
+          <Txt>1. Open the SIMKL developer settings and create an AUTH V2 app. Any name works.</Txt>
+          <Txt>2. As type, choose "TV, devices & command line".</Txt>
+          <Txt>3. Copy its Client ID and paste it here.</Txt>
+          <Button size="sm" kind="outline" label="Open SIMKL developer settings" onPress={() => void Linking.openURL(SIMKL_SETTINGS)} />
+          <Field label="SIMKL client ID" value={simklApp} onChangeText={setSimklApp} autoCapitalize="none" autoCorrect={false} />
+          <Button size="sm" label="Continue" disabled={!simklApp.trim()} onPress={() => void connectTracker('SIMKL', simklApp.trim())} />
+        </Card>
+      ) : null}
       {tracker ? (
         <Card>
-          {tracker.userCode ? <Txt selectable>Enter code {tracker.userCode} at {tracker.verificationUrl}</Txt> : <Txt>Approve ScroSync on the AniList page, then paste the token it shows.</Txt>}
-          {tracker.type === 'ANILIST' ? <Field label="AniList token" value={tracker.token} onChangeText={(token) => setTracker({ ...tracker, token })} autoCapitalize="none" secureTextEntry /> : null}
+          <Txt selectable>Enter code {tracker.userCode} at {tracker.verificationUrl}</Txt>
           <Button size="sm" label="I've approved it" onPress={() => void run(async () => {
-            const body = tracker.type === 'ANILIST' ? { token: tracker.token } : { deviceCode: tracker.deviceCode };
+            const body = { deviceCode: tracker.deviceCode, clientId: tracker.clientId };
             const r = await s.api.request<{ status?: string }>('POST', `/api/v1/integrations/trackers/${tracker.type}/complete`, body);
             if (r?.status === 'PENDING') return setMsg('Not approved yet. Try again in a moment.');
             setTracker(null);

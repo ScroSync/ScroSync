@@ -27,11 +27,14 @@ start() {
   return 1
 }
 
+# The privacy policy promises that a deleted account is gone from these copies within 30 days, also without a new version.
+mkdir -p "$state/backups"
+find "$state/backups" -type f -mtime +28 -delete
+
 docker pull -q "$published" >/dev/null
 new="$(revision "$published")"
 if [ "$new" = "$(revision scrosync-api)" ] || [ "$new" = "$(cat "$state/failed" 2>/dev/null)" ]; then exit 0; fi
 
-mkdir -p "$state/backups"
 copy="$state/backups/$(date -u +%Y%m%dT%H%M%SZ).dump"
 docker compose exec -T db pg_dump -U scrosync -Fc scrosync > "$copy.part"
 mv "$copy.part" "$copy"
@@ -47,6 +50,6 @@ if ! start "$new"; then
   exit 1
 fi
 
-# Keep ten database copies, and of the images only the running one and the one before it.
+# Keep at most ten database copies, and of the images only the running one and the one before it.
 printf '%s\n' "$state"/backups/*.dump | head -n -10 | xargs -r rm --
 docker image prune -f --filter label=org.opencontainers.image.title=scrosync-server >/dev/null

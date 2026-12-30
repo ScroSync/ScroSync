@@ -9,6 +9,8 @@ const PAGES = {
   '/pricing': 'app/pricing/page.tsx',
   '/privacy': 'app/privacy/page.tsx',
   '/terms': 'app/terms/page.tsx',
+  '/support': 'app/support/page.tsx',
+  '/delete-account': 'app/delete-account/page.tsx',
 };
 
 /** Date of the last commit that changed the file. Needs the full Git history at build time. */
