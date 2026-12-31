@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "@scrosync/adapters": "workspace:*",
-    "@scrosync/core": "workspace:*"
+    "@scrosync/core": "workspace:*",
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Linking } from 'react-native';
 import { exportScroSync } from '@scrosync/resolver';
 import { Button, Card, Icon, Row, Screen, Txt, useTheme } from '@/components/ui';
 import { errorText } from '@/lib/errors';
@@ -41,9 +42,11 @@ export default function ImportExport() {
       <Card>
         <Txt variant="section">Import</Txt>
         <Txt variant="sub" tone="muted">
-          Trakt JSON (history, watched, ratings, watchlist), Letterboxd CSV (diary, watched, ratings, watchlist), IMDb CSV (ratings,
+          Trakt export (the whole ZIP, or one JSON file), Letterboxd CSV (diary, watched, ratings, watchlist), IMDb CSV (ratings,
           watchlist), MyDramaList CSV or a ScroSync backup. One file at a time; importing the same file twice changes nothing.
         </Txt>
+        <Txt variant="sub" tone="muted">From Trakt: open Settings, then Data on Trakt, export your data and choose the ZIP file here.</Txt>
+        <Button size="sm" kind="outline" icon="external-link" label="Open Trakt data settings" onPress={() => void Linking.openURL('https://app.trakt.tv/settings/data')} />
         <Button icon="upload" label={busy ? 'Working…' : 'Choose a file'} disabled={busy} onPress={() => void importFile()} />
       </Card>
       {msg ? (

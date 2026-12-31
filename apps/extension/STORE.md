@@ -24,6 +24,10 @@ extension's page (see https://scrosync.com/docs/browser-extension).
 
 ## Listing text
 
+Name no streaming service in the texts or the pictures that everyone sees. Chrome refused version 0.1.0 for a list of six
+names, as "Keyword Spam". Only the notes for the reviewer may name them. Use no word that matters, such as
+"ScroSync" or "streaming", more than 5 times in the description ([Spam FAQ](https://developer.chrome.com/docs/webstore/program-policies/spam-faq)).
+
 **Name:** ScroSync Companion
 
 **Summary** (also `description` in the manifest, at most 132 characters):
@@ -35,38 +39,36 @@ Lets your ScroSync library read your watch history from streaming services you a
 **Description:**
 
 ```text
-ScroSync keeps one watch history for everything you watch. Streaming services show your history only to your own browser. This extension reads it there and gives it to the ScroSync page you have open.
+See everything you watched in one library.
 
-It works with Netflix, Prime Video, JioHotstar, Apple TV+, Crunchyroll and YouTube.
+Streaming services show your watch history only to your own browser. This extension reads it there and hands it to the ScroSync page you have open.
 
 HOW IT WORKS
 1. Sign in to a streaming service in a normal tab.
-2. In ScroSync, open You, then Streaming services, and choose Connect.
-3. Read what the extension collects, then agree and allow that one service.
-4. Choose Sync now. Your plays appear in your ScroSync library.
+2. In the web app, open You, then Streaming services, and choose Connect.
+3. Read what is collected, then agree and allow that one service.
+4. Choose Sync now. Your plays appear in your library.
 
 WHAT IT READS
 - The movies, episodes and videos you watched or started, when, and how far you got.
 - A scrambled code of the profile in use, so that two profiles are never mixed.
-It never reads your password, your payment details or your other tabs.
+It uses the sign-in your browser already has, and that never leaves the site it belongs to. It never reads your password, your payment details or your other tabs.
 
 YOU STAY IN CONTROL
-- It has access to no service when you install it. You allow each one yourself, and you can remove access at any time.
-- It reads only while ScroSync is open, in a muted background tab that it closes again, at most every 6 to 12 hours for each service.
-- It is read-only. It never changes anything on the service, and it does not play or download video.
+- It has no access to any site when you install it. You allow each one yourself, and you can take that back at any time.
+- It works only while the web app is open, in a muted background tab that it closes again, at most every 6 to 12 hours for each site.
+- It is read-only. It changes nothing there, and it does not play or download video.
 
 WHERE YOUR DATA GOES
-To the ScroSync page in your browser, which saves it on your ScroSync server. In Hybrid mode the server can read it. In Strict E2EE mode your browser encrypts it first. It is never sold and never used for ads.
+To the web app in your browser, which saves it in your account. In Hybrid mode the server can read it. In Strict E2EE mode your browser encrypts it first. It is never sold and never used for ads.
 
 WHAT YOU NEED
-- A ScroSync account, at scrosync.com or on your own server. The extension does nothing without it.
-- The extension is free. ScroSync Hosted (scrosync.com) is free for 7 days, without a card. After that it needs a paid plan. ScroSync sells that plan, not Google or Mozilla.
-- ScroSync is open source, and you can run it on your own server for free. Add the address of your server on the extension's page.
+- An account at scrosync.com or on your own server. Without one, the extension does nothing.
+- The extension is free. A hosted account is free for 7 days, without a card, and then needs a paid plan. ScroSync sells that plan, not Google or Mozilla.
+- The code is open source, and running it yourself costs nothing. Add the address of your server on the extension's page.
 
-ScroSync is not affiliated with the streaming services. Connect only accounts that are yours.
+We are not affiliated with the sites it reads. Connect only accounts that are yours.
 
-Privacy policy: https://scrosync.com/privacy
-Help: https://scrosync.com/support
 Source code: https://github.com/scrosync/scrosync
 ```
 
@@ -89,7 +91,7 @@ They are in the private design repository, in `figcraft/exports/extension`. All 
 | File | Use |
 | --- | --- |
 | `icons/icon-128.png` (in this folder) | Store icon: 96 px of picture with 16 px of empty space around it |
-| `1-services.png` to `5-home.png`, 1280x800 | Screenshots for both stores |
+| `1-library.png` to `5-stats.png`, 1280x800 | Screenshots for both stores |
 | `small-440x280.png` | Chrome: small promo tile |
 | `marquee-1400x560.png` | Chrome: marquee promo tile |
 
@@ -113,15 +115,23 @@ Read the user's own watch history from the streaming services they choose, and g
 
 ## Data disclosures
 
-**Chrome, "What user data do you plan to collect?":** tick **Web history** and **Website content**, nothing else. Then tick
-all three statements: no sale to third parties, no use unrelated to the single purpose, no use for creditworthiness.
+**Chrome, "What user data do you plan to collect?":** tick these four, nothing else:
+
+- **Web history** and **Website content**.
+- **Authentication information**, for the sign-in token of a service. Google counts use inside the page as handling too.
+- **Personally identifiable information**, for the id of the profile in use, which becomes a hash. Google counts account
+  numbers.
+
+Then tick all three statements: no sale to third parties, no use unrelated to the single purpose, no use for
+creditworthiness.
 
 **Firefox:** `browsingActivity` and `websiteContent`, both required. They are in the manifest, so Firefox shows them at install.
 
 - What: titles, episode numbers, watch times and progress on the allowed services, and a hash of the profile id.
 - Where: to the ScroSync page the user has open. In Hybrid mode that page syncs it to the user's ScroSync server. In
   Strict E2EE mode it is encrypted first.
-- Sign-in data is not collected. See the notes for the reviewer for how it is used inside the service's own page.
+- Sign-in data is not collected or sent anywhere else, so it is not in the Firefox manifest. See the notes for the
+  reviewer for how it is used inside the service's own page.
 
 These answers, the extension's own page and the privacy policy must always say the same.
 

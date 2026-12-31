@@ -2,10 +2,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-export async function pickTextFile(): Promise<{ name: string; text: string } | null> {
-  const r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/csv', 'text/comma-separated-values', 'text/plain'], copyToCacheDirectory: true });
+export async function pickImportFile(): Promise<{ name: string; text: () => Promise<string>; bytes: () => Promise<Uint8Array> } | null> {
+  const r = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/csv', 'text/comma-separated-values', 'text/plain', 'application/zip', 'application/x-zip-compressed'], copyToCacheDirectory: true });
   const asset = r.canceled ? null : r.assets[0];
-  return asset ? { name: asset.name, text: await new File(asset.uri).text() } : null;
+  if (!asset) return null;
+  const f = new File(asset.uri);
+  return { name: asset.name, text: () => f.text(), bytes: () => f.bytes() };
 }
 
 export async function saveFile(name: string, data: string | Uint8Array<ArrayBuffer>, mimeType: string): Promise<void> {

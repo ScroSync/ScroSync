@@ -120,17 +120,18 @@ connection shows **Reconnect**; nothing is lost in the meantime.
   once, then incremental via the stored cursor), per-episode watched timestamps and `/sync/playback/episodes`;
   pushes `/sync/history` and `/scrobble/pause`.
 
-Not available in Strict E2EE mode, because the server cannot see your history there. Trakt needs a client id in the
-server environment. SIMKL works with one there too. Without one the app asks each user for the client ID of their own
-API app, as on the hosted service: the SIMKL API is free only for services that earn less than $150 a month. That
-client ID is stored encrypted with the sign-in, because only that app can renew it. Trakt/SIMKL
-histories that lack a matching TMDB/IMDB/TVDB id are skipped, not guessed.
+Not available in Strict E2EE mode, because the server cannot see your history there. Put a client id in the server
+environment to use one app for everybody. Without one the app asks each user for the client ID of their own API app, as
+on the hosted service: the SIMKL API is free only for services that earn less than $150 a month, and a Trakt app in
+*Development* lets in only its owner and 16 invited people. That client ID is stored encrypted with the sign-in, because
+only that app can renew it. Trakt/SIMKL histories that lack a matching TMDB/IMDB/TVDB id are skipped, not guessed.
 
 ## Import and export
 
 You → Import / export, on the device:
 
-- Trakt export JSON (`watched-*.json`, `history-*.json`, `watchlist-*.json`, `ratings-*.json`); season ratings are left out
+- Trakt export: the whole ZIP (reads `watched-history-*.json`, `ratings-*.json` and `lists-watchlist.json`), or one JSON file
+  from it; season ratings and watchlisted episodes are left out
 - Letterboxd export CSV (`diary.csv`, `watched.csv`, `ratings.csv`, `watchlist.csv`)
 - IMDb CSV (ratings or a list); maps `tt` ids on the device with the user's TMDB token, or keyless Wikidata in Hybrid mode.
   TV episodes are left out, because the file has no season and episode numbers
@@ -165,7 +166,7 @@ run a server for other people, `SCROSYNC_BLOCK_PRIVATE_ADDRESSES=true` keeps the
 | --- | --- |
 | `SCROSYNC_INTEGRATION_SYNC_INTERVAL_MS` | Background sync interval in milliseconds (default 900000; 0 disables). |
 | `SCROSYNC_BLOCK_PRIVATE_ADDRESSES` | `true` refuses media servers on private or local addresses (default `false`). |
-| `SCROSYNC_TRAKT_CLIENT_ID`, `SCROSYNC_TRAKT_CLIENT_SECRET` | Turns on Trakt. Create an app at developer.trakt.tv/apps. Trakt gives new apps no client secret; leave it empty then. |
+| `SCROSYNC_TRAKT_CLIENT_ID`, `SCROSYNC_TRAKT_CLIENT_SECRET` | Optional. One Trakt app for everybody on your server, so that nobody needs their own. Create an app at developer.trakt.tv/apps with the redirect URI `urn:ietf:wg:oauth:2.0:oob`. A Development app lets in you and up to 16 people you invite there. Trakt gives new apps no client secret; leave it empty then. |
 | `SCROSYNC_SIMKL_CLIENT_ID` | Optional. One SIMKL app for everybody on your server, so that nobody needs their own. Create an *AUTH V2* app of the type *TV, devices & command line* at simkl.com/settings/developer. |
 
 Everything else is in [Self-hosting](/docs/self-hosting).

@@ -10,6 +10,25 @@ saved on the device where you use ScroSync.
 
 <Tutorial slug="import-history" title="Import your watch history from a file" />
 
+## Move from Trakt
+
+<Steps>
+<Step>
+
+On Trakt, open **Settings**, then [**Data**](https://app.trakt.tv/settings/data), and export your data. You do not need
+Trakt VIP. You get one ZIP file. A large account can take a while.
+
+</Step>
+<Step>
+
+In ScroSync, open **You**, then **Import / export**. Tap **Choose a file** and pick that ZIP file. Do not unpack it.
+
+</Step>
+</Steps>
+
+Your history, ratings and watchlist come in together. Custom lists, comments and followers stay on Trakt. If you still use
+Trakt, you can also [keep both in step](/docs/guide/trackers).
+
 ## Import a file
 
 <Steps>
@@ -17,8 +36,8 @@ saved on the device where you use ScroSync.
 
 ### Get the file
 
-Export your data from the other site. The export is usually in the account or data settings there. If you get a ZIP file,
-unpack it first.
+Export your data from the other site. The export is usually in the account or data settings there. If you get a ZIP file
+from a site other than Trakt, unpack it first.
 
 </Step>
 <Step>
@@ -44,7 +63,7 @@ You can import the same file twice. The second time changes nothing.
 
 | From | Type | What you can import |
 | --- | --- | --- |
-| Trakt | JSON | History, watched, ratings, watchlist |
+| Trakt | ZIP or JSON | History, ratings, watchlist |
 | Letterboxd | CSV | Diary, watched, ratings, watchlist |
 | IMDb | CSV | Ratings, watchlist |
 | MyDramaList | CSV | Episodes watched, ratings, watchlist |
@@ -60,7 +79,8 @@ ScroSync knows what is in a Letterboxd file by its name. Keep `diary.csv`, `watc
 - **Letterboxd stars** become a rating from 1 to 10. Four stars become an 8.
 - **IMDb ratings** also mark a film as watched, without a date. A rating for a show does not mark its episodes as watched.
 - **IMDb episodes** are left out, because the file does not say which season and episode they are.
-- **Trakt season ratings** are left out. ScroSync rates titles and episodes.
+- **Trakt season ratings** are left out. ScroSync rates titles and episodes. Single episodes on your Trakt watchlist are
+  left out too.
 - **MyDramaList episodes** come in as season 1.
 - **Plays without a date** only fill gaps. They never replace a play that has a date.
 - **Ratings**: the newest one wins. An older rating from a file never replaces one that you set in ScroSync.
