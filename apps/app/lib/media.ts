@@ -1,5 +1,5 @@
 import { Alert, Platform, Share } from 'react-native';
-import { computeStats, parseCanonicalKey, showKeyOf, showProgress, type Ids, type MediaState, type Metadata, type SeasonProgress, type ShowProgress, type SmartItem } from '@scrosync/core';
+import { computeStats, isVideo, parseCanonicalKey, showKeyOf, showProgress, type Ids, type MediaState, type Metadata, type SeasonProgress, type ShowProgress, type SmartItem, type WatchEvent } from '@scrosync/core';
 import type { LibraryData } from '@/storage/ServicesProvider';
 
 /** Shared by Stats and the You summary: full or one-year stats with runtimes and genres per event. */
@@ -127,6 +127,21 @@ export function libraryEntries(data: LibraryData, today: string): Entry[] {
     });
   }
   return out.sort((a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt));
+}
+
+/** The local day of a play. One known only by its date is stored as midnight UTC, which is the day before in the Americas. */
+export const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, Date.parse(iso) % 86_400_000 === 0 ? { timeZone: 'UTC' } : undefined);
+
+/** YouTube videos, last watched first: the latest play of each, and how many there are. */
+export function videosOf(events: WatchEvent[]): { play: WatchEvent; plays: number }[] {
+  const out = new Map<string, { play: WatchEvent; plays: number }>();
+  const latest = events.filter((e) => isVideo(e) && e.providerItemId).sort((a, b) => b.watchedAt.localeCompare(a.watchedAt) || (b.progressPct ?? 0) - (a.progressPct ?? 0));
+  for (const e of latest) {
+    const known = out.get(e.providerItemId!);
+    if (known) known.plays++;
+    else out.set(e.providerItemId!, { play: e, plays: 1 });
+  }
+  return [...out.values()];
 }
 
 /** Monogram tiles stand in for service logos (design/figcraft/directions/s_onboarding.py SERVICES), keyed by registry provider id. */

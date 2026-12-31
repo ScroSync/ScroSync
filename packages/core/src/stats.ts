@@ -22,9 +22,12 @@ export interface StatsOptions {
   today: string;
   /** Restrict to one calendar year (Year in Review). */
   year?: number;
-  /** Runtime and genres per canonical key; missing runtimes fall back to 45 min (episode) / 110 min (movie). */
+  /** Runtime and genres per canonical key; missing runtimes fall back to 45 min (episode) / 110 min (movie) / 0 (video). */
   details?: (key: string | null | undefined) => { runtime?: number | null; genres?: string[] } | undefined;
 }
+
+/** A YouTube video. It is no movie or episode, so it has no canonical key. */
+export const isVideo = (e: WatchEvent) => e.provider === 'youtube' && !e.canonicalKey;
 
 const DAY = 86_400_000;
 const dayNum = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / DAY);
@@ -58,10 +61,11 @@ export function computeStats(events: WatchEvent[], opts: StatsOptions): Stats {
     if (opts.year != null && !day.startsWith(`${opts.year}-`)) continue;
     const detail = opts.details?.(e.canonicalKey);
     const isMovie = e.mediaType === 'movie';
-    const minutes = detail?.runtime ?? (isMovie ? 110 : 45);
+    const video = isVideo(e);
+    const minutes = detail?.runtime ?? (video ? 0 : isMovie ? 110 : 45);
     s.plays++;
-    if (isMovie) s.movies++;
-    else s.episodes++;
+    if (isMovie && !video) s.movies++;
+    else if (!isMovie) s.episodes++;
     s.minutes += minutes;
     const provider = e.provider ?? 'unknown';
     const p = (s.byProvider[provider] ??= { plays: 0, minutes: 0 });

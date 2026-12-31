@@ -1,6 +1,6 @@
-import { showProgress, type MediaState } from '@scrosync/core';
+import { showProgress, type MediaState, type WatchEvent } from '@scrosync/core';
 import { expect, it } from 'vitest';
-import { halfWatched, playsByMonth, seasonOf } from '../lib/media';
+import { halfWatched, playsByMonth, seasonOf, videosOf } from '../lib/media';
 
 const state = (canonicalKey: string, over: Partial<MediaState> = {}) =>
   ({ canonicalKey, status: 'in_progress', maxProgressPct: 40, lastWatchedAt: '2026-01-01T00:00:00Z', ...over }) as MediaState;
@@ -25,6 +25,19 @@ it('leaves out half-watched titles the user dropped or hid', () => {
     state('movie:tmdb:3', { hiddenFromProgress: true }),
   ];
   expect(halfWatched(states)).toEqual([]);
+});
+
+it('lists each YouTube video once, last watched first', () => {
+  const play = (providerItemId: string, day: string, over: Partial<WatchEvent> = {}) =>
+    ({ provider: 'youtube', providerItemId, canonicalKey: null, watchedAt: `2026-01-${day}T00:00:00.000Z`, progressPct: 100, ...over }) as WatchEvent;
+  const events = [
+    play('a', '01'),
+    play('b', '02', { progressPct: 30 }),
+    play('a', '03', { progressPct: 40 }),
+    play('film', '04', { canonicalKey: 'movie:tmdb:1' }),
+    play('n', '05', { provider: 'netflix' }),
+  ];
+  expect(videosOf(events).map(({ play: p, plays }) => [p.providerItemId, p.progressPct, plays])).toEqual([['a', 40, 2], ['b', 30, 1]]);
 });
 
 it('adds up plays per month, over all years', () => {

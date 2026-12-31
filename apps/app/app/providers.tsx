@@ -37,7 +37,7 @@ function reportText(r: SvodReport): string {
   if (r.recorded) parts.push(`${count(r.recorded, 'play')} added`);
   if (r.watchlisted) parts.push(`${count(r.watchlisted, 'title')} added to your watchlist`);
   if (r.review) parts.push(`${count(r.review, 'title')} to match`);
-  if (r.unmatched) parts.push(`${count(r.unmatched, 'play')} kept with the original title`);
+  if (r.unmatched && r.provider !== 'youtube') parts.push(`${count(r.unmatched, 'play')} kept with the original title`);
   return `${PROVIDERS[r.provider]?.name}: ${parts.join(' · ')}`;
 }
 
