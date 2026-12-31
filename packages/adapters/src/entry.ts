@@ -1,8 +1,12 @@
+import * as z from 'zod';
 import { sha256Hex } from '@scrosync/core/ids';
 import { PROVIDERS } from './config';
 import { SecurityViolationError } from './errors';
 import { registry } from './registry';
 import { runAdapter, type RunOptions, type RunResult } from './runner';
+
+// Zod compiles schemas with Function() when it can. This runs in other people's pages: some forbid that and report it.
+z.config({ jitless: true });
 
 // The page's fetch as it was when the bundle loaded: same cookies, same headers, nothing spoofed (invariants 3 and 6).
 const pageFetch: typeof fetch = globalThis.fetch.bind(globalThis);

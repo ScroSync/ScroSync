@@ -1,4 +1,5 @@
 import { PROVIDERS, originsOf } from './providers';
+import { ownServers } from './servers';
 
 export const WATCHDOG_MS = 45_000;
 const ORPHAN_MS = 2 * WATCHDOG_MS;
@@ -61,17 +62,11 @@ export function createWorker(chrome: typeof globalThis.chrome, deps: { uuid?: ()
 
   const originOfPattern = (pattern: string) => /^[a-z]+:\/\/[^/]+/i.exec(pattern)?.[0]?.toLowerCase() ?? null;
 
-  /** Origins whose pages may talk to this extension: externally_connectable (Chrome) or content_scripts matches (Firefox, Safari). */
-  const appOrigins = () => {
-    const m = chrome.runtime.getManifest() as {
-      content_scripts?: { matches?: string[] }[];
-      externally_connectable?: { matches?: string[] };
-    };
-    const patterns = m.content_scripts?.flatMap((c) => c.matches ?? []) ?? m.externally_connectable?.matches ?? [];
-    return new Set(patterns.map(originOfPattern).filter((o): o is string => !!o));
-  };
+  /** Origins of the ScroSync pages that are part of the extension; the user's own servers come on top. */
+  const appOrigins = () =>
+    new Set((chrome.runtime.getManifest().content_scripts ?? []).flatMap((c) => c.matches ?? []).map(originOfPattern).filter((o): o is string => !!o));
 
-  const fromApp = (sender: chrome.runtime.MessageSender | undefined) => {
+  const fromApp = async (sender: chrome.runtime.MessageSender | undefined) => {
     if (!sender || sender.id !== chrome.runtime.id) return false;
     const url = sender.url ?? sender.tab?.url;
     if (!url) return false;
@@ -83,7 +78,7 @@ export function createWorker(chrome: typeof globalThis.chrome, deps: { uuid?: ()
         return `${u.protocol}//${u.hostname}`;
       };
       const allowed = appOrigins();
-      return allowed.has(origin) || [...allowed].some((a) => bare(a) === bare(origin));
+      return [...allowed].some((a) => bare(a) === bare(origin)) || (await ownServers(chrome)).includes(origin);
     } catch {
       return false;
     }
@@ -167,36 +162,19 @@ export function createWorker(chrome: typeof globalThis.chrome, deps: { uuid?: ()
     }
   }
 
-  // Without externally_connectable (Firefox, Safari) any installed extension could call these; the content-script bridge serves the app there.
-  if ('externally_connectable' in chrome.runtime.getManifest()) {
-    chrome.runtime.onMessageExternal?.addListener((msg, _sender, sendResponse) => {
-      // externally_connectable already limits callers to the ScroSync app origins.
-      void appReply(msg).then(sendResponse);
-      return true;
-    });
-
-    chrome.runtime.onConnectExternal?.addListener((port) => {
-      port.onMessage.addListener((msg: RunMessage) => {
-        if (msg?.type === 'run') void run(port, msg);
-      });
-    });
-  }
-
-  // App-page content-script bridge (Firefox, Safari): same request contract, internal port instead of external.
+  // The content script on the ScroSync pages (src/content.ts) opens this port for a sync.
   chrome.runtime.onConnect?.addListener((port) => {
     if (port.name !== 'app-run') return;
-    if (!fromApp(port.sender)) return void port.disconnect();
     port.onMessage.addListener((msg: RunMessage) => {
-      if (msg?.type === 'run') void run(port, msg);
+      if (msg?.type === 'run') void fromApp(port.sender).then((ok) => (ok ? run(port, msg) : port.disconnect()));
     });
   });
 
   // Relay (isolated world of our own tab) -> app port; and app content-script requests. Only the tab recorded
-  // for a nonce may speak for it; only configured app origins may make requests.
+  // for a nonce may speak for it; only ScroSync pages may make requests.
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg?.__scrosyncApp) {
-      if (!fromApp(sender)) return false;
-      void appReply(msg).then(sendResponse);
+      void fromApp(sender).then((ok) => (ok ? appReply(msg) : { ok: false })).then(sendResponse);
       return true;
     }
     if (typeof msg?.nonce !== 'string' || !msg.__scrosync) return false;

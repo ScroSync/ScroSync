@@ -12,7 +12,7 @@ both clients:
 | Client | Where the adapter runs | How results come back |
 | --- | --- | --- |
 | iOS / Android | One hidden 1×1 px WebView (`apps/app/bridge/SvodHost.native.tsx`), foreground only, one provider at a time, 45 s watchdog | `window.ReactNativeWebView.postMessage`, 50-item chunks keyed by invocation id |
-| Web | A real provider tab the extension opens in the background, via the companion MV3 extension (`apps/extension`) for Chrome, Firefox and Safari, `world: 'MAIN'` | Nonced `window.postMessage` → isolated relay → background worker → app port (Chrome external port; Firefox/Safari content-script bridge) |
+| Web | A real provider tab the extension opens in the background, via the companion MV3 extension (`apps/extension`) for Chrome, Firefox and Safari, `world: 'MAIN'` | Nonced `window.postMessage` → isolated relay → background worker → content script on the ScroSync page |
 
 Every request goes through the read-only guard (allowlisted paths only, no login/account/billing/DRM, no mutations, no
 header overrides), the request budget (2 requests incremental, 5 pages per backfill session, 3–7 s apart) and the
@@ -86,4 +86,4 @@ This is never automated, and it uses your own account:
   (`./gradlew bootTestRun`) adds the cross-device test: sync on one device → `SKIP_COOLDOWN` + pull on the other →
   Stremio Continue Watching / Watchlist catalogs.
 - `apps/extension`: background worker against a fake `chrome` (own muted tab and its cleanup, nonce relay, watchdog,
-  restart sweep, app content-script bridge origin checks); `web-ext lint` for the Firefox manifest.
+  restart sweep, which pages may ask), the servers a user adds; `web-ext lint` for the Firefox manifest.

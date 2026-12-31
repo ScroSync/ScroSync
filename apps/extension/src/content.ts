@@ -1,8 +1,8 @@
 import { ext } from './api';
 
 /**
- * App-page bridge for Firefox and Safari, where web pages cannot call runtime.sendMessage directly.
- * Only injected on ScroSync app origins (content_scripts matches). Uses window.postMessage between
+ * Bridge between a ScroSync page and the extension, in every browser. Only injected on scrosync.com (manifest) and on
+ * the servers the user added (src/servers.ts). Uses window.postMessage between
  * the page and this isolated-world content script; the background worker still validates the sender.
  */
 interface RunRequest {

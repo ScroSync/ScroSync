@@ -1,35 +1,49 @@
 ---
-title: "Build the ScroSync browser extension"
+title: "Use the ScroSync browser extension with your own server"
 nav: "Browser extension"
-description: "Build the ScroSync extension for your own server and load it in Chrome, Firefox or Safari, so a computer can read your streaming history."
+description: "Connect the ScroSync extension to your own server, or build it from source and load it in Chrome, Firefox or Safari."
 icon: Puzzle
 ---
 
 On a computer, ScroSync reads streaming services through its browser extension. Phones do not need it.
 
-An extension works only with the ScroSync addresses it was built for. If you host ScroSync yourself, build your own.
-`SCROSYNC_ORIGINS` takes one or more addresses, separated by commas.
+One extension works with scrosync.com and with every other ScroSync server. You do not need a build of your own.
+
+## Connect it to your server
+
+1. Add the extension to your browser. Its page opens. Later, a click on the extension's icon opens it again.
+2. Under **Your own server**, enter the address where you open ScroSync, for example `https://scrosync.example.com`, and
+   choose **Add**.
+3. Your browser asks whether the extension may use that address. Allow it.
+4. Reload ScroSync.
+
+The address must start with `https://`. Only a server on the same computer can use `http://localhost`. Everybody who uses
+your server does this once in their own browser.
+
+The extension answers only scrosync.com and the addresses on that page. A server on the list can ask for the history of
+every service you allow, so add only a server you trust. **Remove** takes the access away again.
+
+The web app can show a **Get the extension** button. Build it with `EXPO_PUBLIC_EXTENSION_URL` (the Chrome store page) and
+`EXPO_PUBLIC_EXTENSION_URL_FIREFOX`.
+
+## Build it from source
 
 ```bash
 bun run --filter @scrosync/adapters build
-SCROSYNC_ORIGINS=https://scrosync.example.com bun run --filter @scrosync/extension build:chrome    # dist/
-SCROSYNC_ORIGINS=https://scrosync.example.com bun run --filter @scrosync/extension build:firefox   # dist-firefox/
-SCROSYNC_ORIGINS=https://scrosync.example.com bun run --filter @scrosync/extension package         # store zips in release/
+bun run --filter @scrosync/extension build:chrome    # dist/
+bun run --filter @scrosync/extension build:firefox   # dist-firefox/
 ```
 
-- **Chrome:** open `chrome://extensions`, turn on Developer mode and choose Load unpacked → `apps/extension/dist`. Copy
-  the extension's id and build the web app with it. With Docker:
-  `docker compose build --build-arg EXPO_PUBLIC_EXTENSION_ID=<id> web && docker compose up -d`.
+- **Chrome:** open `chrome://extensions`, turn on Developer mode and choose Load unpacked → `apps/extension/dist`.
 - **Firefox 142+:** open `about:debugging` → This Firefox → Load Temporary Add-on →
   `apps/extension/dist-firefox/manifest.json`. Firefox removes it when it closes; a signed build from
-  addons.mozilla.org stays. No id is needed, because a content script connects the page to the extension.
+  addons.mozilla.org stays.
 - **Safari 17+ on macOS:** `bun run --filter @scrosync/extension safari:project` makes an Xcode project in
   `apps/extension/safari/`. Choose your signing team, run the app once, then turn on the extension in Safari → Settings
-  → Extensions. No id is needed.
+  → Extensions.
 
-`apps/extension/STORE.md` has the listing text and the answers for the Chrome and Firefox review forms. After
-publishing, build the web app with `EXPO_PUBLIC_EXTENSION_ID` and `EXPO_PUBLIC_EXTENSION_URL` (the store page), so people
-without the extension get an install button.
+These builds also trust a web app on `http://localhost`, for development. `apps/extension/STORE.md` explains the packages
+for the stores.
 
 The extension reads in a muted background tab of its own and closes it when the run ends. It never uses a tab you have
 open.

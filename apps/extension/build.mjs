@@ -7,20 +7,15 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const providers = JSON.parse(readFileSync(require.resolve('@scrosync/adapters/provider-config.json'), 'utf8')).providers;
 const pkg = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
-// Self-hosted app origins allowed to talk to the extension, e.g. SCROSYNC_ORIGINS=https://scrosync.example.com
-const extraOrigins = (process.env.SCROSYNC_ORIGINS ?? '')
-  .split(',')
-  .map((o) => o.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
-const LOCAL = ['http://localhost', 'http://127.0.0.1'];
+const APP = 'https://scrosync.com/*';
+const LOCAL = ['http://localhost/*', 'http://127.0.0.1/*'];
 // Only services checked against the real site; src/providers.ts offers the same ones.
 const providerHosts = [...new Set(Object.values(providers).filter((p) => p.verified).flatMap((p) => p.hosts.map((h) => `https://${h}/*`)))];
 
 const BROWSERS = ['chrome', 'firefox', 'safari'];
 const OUT_DIRS = { chrome: 'dist', firefox: 'dist-firefox', safari: 'dist-safari' };
 
-export function manifest(browser = 'chrome', { origins = extraOrigins, store = false } = {}) {
-  const appMatches = [...new Set([...(store ? [] : LOCAL), ...origins])].map((o) => `${o}/*`);
+export function manifest(browser = 'chrome', { store = false } = {}) {
   const base = {
     manifest_version: 3,
     name: 'ScroSync Companion',
@@ -36,16 +31,20 @@ export function manifest(browser = 'chrome', { origins = extraOrigins, store = f
       512: 'icons/icon-512.png',
     },
     permissions: ['scripting', 'storage'],
-    // Requested one provider at a time from the options page; nothing is granted at install.
-    optional_host_permissions: providerHosts,
-    options_page: 'options.html',
+    // Requested one service or server at a time from the options page. The last three are for the address of the user's
+    // own ScroSync server, which nobody knows before they type it.
+    optional_host_permissions: [...providerHosts, 'https://*/*', ...LOCAL],
+    // The bridge to the ScroSync page. A dev build also trusts a local app; own servers are added by src/servers.ts.
+    content_scripts: [{ matches: [APP, ...(store ? [] : LOCAL)], js: ['content.js'], run_at: 'document_start' }],
+    options_ui: { page: 'options.html', open_in_tab: true },
+    // A click on the toolbar icon opens the options page, see src/background.ts.
+    action: { default_title: 'ScroSync Companion' },
   };
   if (browser === 'chrome') {
     return {
       ...base,
       minimum_chrome_version: '120',
       background: { service_worker: 'background.js' },
-      externally_connectable: { matches: appMatches },
     };
   }
   if (browser === 'firefox') {
@@ -55,13 +54,12 @@ export function manifest(browser = 'chrome', { origins = extraOrigins, store = f
         gecko: {
           id: 'scrosync-companion@scrosync.dev',
           strict_min_version: '142.0',
-          // It hands the watch history shown on provider pages to the ScroSync page, which may sync it to a server.
-          data_collection_permissions: { required: ['websiteContent'] },
+          // It hands the watch history shown on provider pages to the ScroSync page, which may sync it to a server. On
+          // YouTube that history is a list of pages the user opened, so it counts as browsing activity too.
+          data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] },
         },
       },
       background: { scripts: ['background.js'] },
-      // Firefox has no externally_connectable for web pages; a content script bridges the app page.
-      content_scripts: [{ matches: appMatches, js: ['content.js'], run_at: 'document_start' }],
     };
   }
   if (browser === 'safari') {
@@ -69,7 +67,6 @@ export function manifest(browser = 'chrome', { origins = extraOrigins, store = f
       ...base,
       browser_specific_settings: { safari: { strict_min_version: '17.0' } },
       background: { scripts: ['background.js'] },
-      content_scripts: [{ matches: appMatches, js: ['content.js'], run_at: 'document_start' }],
     };
   }
   throw new Error(`unknown browser ${browser}; expected one of ${BROWSERS.join(', ')}`);
@@ -101,13 +98,8 @@ async function buildFor(browser, options) {
   console.log(`built ${outdir}/ (${browser}; load in ${where})`);
 }
 
-/** Zips for the Chrome Web Store and Firefox Add-ons: only the real app origin may talk to them, never localhost. */
+/** Zips for the Chrome Web Store and Firefox Add-ons. They trust a local app only when the user adds it. */
 async function packageForStores() {
-  const bad = extraOrigins.filter((o) => !/^https:\/\/[^/]+$/.test(o));
-  if (!extraOrigins.length || bad.length) {
-    console.error('Set SCROSYNC_ORIGINS to the https address of the app, e.g. SCROSYNC_ORIGINS=https://app.example.com bun run package');
-    process.exit(1);
-  }
   mkdirSync('release', { recursive: true });
   for (const browser of ['chrome', 'firefox']) {
     await buildFor(browser, { store: true });

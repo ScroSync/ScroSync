@@ -90,7 +90,7 @@ export default function Providers() {
     <Screen back="You" title="Streaming services" onRefresh={() => void run()}>
       <Txt tone="muted" className="text-[14px]">
         ScroSync reads your watch history while it is open, every 6 to 12 hours, and never changes anything on the service.
-        {Platform.OS === 'web' ? ' It uses the browser tabs you are signed in to.' : ' You sign in inside the app’s browser, so ScroSync never sees your password.'}
+        {Platform.OS === 'web' ? ' The extension opens the service in a background tab, with the sign-in this browser already has.' : ' You sign in inside the app’s browser, so ScroSync never sees your password.'}
       </Txt>
       {noExtension ? <ExtensionCard /> : null}
       {review ? (

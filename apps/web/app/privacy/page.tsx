@@ -61,6 +61,24 @@ export default function Privacy() {
         services to stop it at any time.
       </p>
 
+      <h2>The browser extension</h2>
+      <p>
+        ScroSync Companion for Chrome and Firefox can read a streaming service only after you agree on its own page and allow
+        that service. It passes what it reads, and a scrambled code of the profile in use, to the ScroSync page open in your
+        browser, and to nobody else. It uses the sign-in your browser already has with the service, and that sign-in stays in
+        the service’s own page. It never reads your password, your payment details or your other tabs. It keeps no history
+        of its own.
+      </p>
+      <p>
+        The use of information received from Google APIs will adhere to the{' '}
+        <TextLink href="https://developer.chrome.com/docs/webstore/program-policies/user-data-faq">
+          Chrome Web Store User Data Policy
+        </TextLink>
+        , including the Limited Use requirements. We use what the extension reads only to keep your watch history. We never
+        sell it or use it for ads or credit checks. Nobody at ScroSync reads it, unless you ask us to look at something, the
+        law requires it or we must stop abuse.
+      </p>
+
       <h2>Who else receives data</h2>
       <ul>
         <li>
