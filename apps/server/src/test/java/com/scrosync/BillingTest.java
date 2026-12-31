@@ -441,6 +441,79 @@ class BillingTest extends ApiTest {
     }
 
     @Test
+    void aNewCheckoutClosesTheOneBefore() throws Exception {
+        var user = new Buyer();
+        String first = "/dodo/checkouts/" + user.key("first");
+        String second = "/dodo/checkouts/" + user.key("second");
+        UpstreamStub.route("POST /dodo/checkouts", page(user.key("first")));
+        assertThat(user.checkout("monthly").status()).isEqualTo(200);
+        UpstreamStub.route("POST /dodo/checkouts", page(user.key("second")));
+        UpstreamStub.route("POST " + first + "/expire", "{}");
+        assertThat(user.checkout("annual").status()).isEqualTo(200);
+        assertThat(UpstreamStub.sent("POST", first + "/expire")).hasSize(1);
+
+        // The second page has a payment that our webhook has not reported yet: no third page, and no deletion.
+        DodoTime now = DodoTime.now();
+        UpstreamStub.route("POST " + second + "/expire", "!409 {\"code\":\"CHECKOUT_SESSION_NOT_OPEN\"}");
+        for (String status : List.of("processing", "succeeded")) {
+            UpstreamStub.route("GET " + second, "{\"payment_status\":\"" + status + "\",\"created_at\":\"" + now.minusSeconds(60) + "\"}");
+            assertThat(user.checkout("annual").body().get("error").asString()).isEqualTo("PAYMENT_PENDING");
+            assertThat(user.delete().body().get("error").asString()).isEqualTo("PAYMENT_PENDING");
+        }
+        // Known by now, and cancelled at once: another plan may be bought.
+        var bought = user.subscription("s", "pdt_annual", now.plusMonths(12));
+        bought.put("cancel_at_next_billing_date", true);
+        user.dodo("subscription.active", bought, now);
+        assertThat(user.checkout("monthly").status()).isEqualTo(200);
+
+        // A declined page never stands in the way, and neither does one that Dodo does not know.
+        for (String answer : List.of("{\"payment_status\":\"failed\",\"created_at\":\"" + now + "\"}", "!404")) {
+            UpstreamStub.route("GET " + second, answer);
+            assertThat(user.checkout("monthly").status()).isEqualTo(200);
+        }
+        UpstreamStub.route("POST /dodo/checkouts", "{\"checkout_url\":\"https://checkout.example/session\"}");
+    }
+
+    @Test
+    void onlyOneWebPlanKeepsRenewing() throws Exception {
+        var user = new Buyer();
+        DodoTime now = DodoTime.now();
+        for (String name : List.of("m", "late", "y")) UpstreamStub.route("PATCH /dodo/subscriptions/" + user.key(name), "{}");
+        user.dodo("subscription.active", user.subscription("m", "pdt_monthly", now.plusMonths(1)), now);
+        user.dodo("subscription.renewed", user.subscription("m", "pdt_monthly", now.plusMonths(2)), now.plusSeconds(1));
+        assertThat(user.ended("m")).isEmpty();
+        user.dodo("subscription.active", user.subscription("y", "pdt_annual", now.plusMonths(12)), now.plusSeconds(2));
+        assertThat(user.ended("m")).containsExactly("{\"cancel_at_next_billing_date\":true}");
+
+        // A plan that already ends is left alone, and does not end a plan whose card failed.
+        var ends = user.subscription("m", "pdt_monthly", now.plusMonths(2));
+        ends.put("cancel_at_next_billing_date", true);
+        user.dodo("subscription.updated", ends, now.plusSeconds(3));
+        user.dodo("subscription.on_hold", user.subscription("y", "pdt_annual", now.plusMonths(12)), now.plusSeconds(4));
+        assertThat(user.ended("m")).hasSize(1);
+        assertThat(user.ended("y")).isEmpty();
+
+        // Lifetime ends what is left. An unpaid plan stops at once: its next retry would charge.
+        user.buyLifetime("life", now.plusSeconds(5));
+        assertThat(user.ended("y")).containsExactly("{\"status\":\"cancelled\"}");
+        user.dodo("subscription.active", user.subscription("late", "pdt_monthly", now.plusMonths(1)), now.plusSeconds(6));
+        assertThat(user.ended("late")).containsExactly("{\"cancel_at_next_billing_date\":true}");
+        assertThat(user.status().get("state").asString()).isEqualTo("LIFETIME");
+    }
+
+    @Test
+    void aStoreLifetimeEndsTheWebPlanButAStorePlanDoesNot() throws Exception {
+        var user = new Buyer();
+        DodoTime now = DodoTime.now();
+        user.dodo("subscription.active", user.subscription("m", "pdt_monthly", now.plusMonths(1)), now);
+        user.confirm("apple", "monthly");
+        user.dodo("subscription.renewed", user.subscription("m", "pdt_monthly", now.plusMonths(2)), now.plusSeconds(1));
+        assertThat(user.ended("m")).isEmpty();
+        user.confirm("apple", "lifetime");
+        assertThat(user.ended("m")).containsExactly("{\"cancel_at_next_billing_date\":true}");
+    }
+
+    @Test
     void aWebRenewalHasThreeDaysToArrive() throws Exception {
         var user = new Buyer();
         DodoTime now = DodoTime.now();
@@ -465,7 +538,7 @@ class BillingTest extends ApiTest {
         UpstreamStub.route("GET " + b, "!429");
 
         assertThat(call("DELETE", "/api/v1/account", user.access, Map.of("password", "wrong-password")).status()).isEqualTo(401);
-        assertThat(UpstreamStub.sent("PATCH", a)).isEmpty();
+        assertThat(user.ended("a")).doesNotContain("{\"status\":\"cancelled\"}");
         var stopped = user.delete();
         assertThat(stopped.status()).isEqualTo(502);
         assertThat(stopped.body().get("error").asString()).isEqualTo("PLAN_CANCEL_FAILED");
@@ -478,7 +551,7 @@ class BillingTest extends ApiTest {
         }
         assertThat(user.delete().status()).isEqualTo(204);
         assertThat(user.exists()).isFalse();
-        assertThat(json.readTree(UpstreamStub.sent("PATCH", a).getFirst().body()).get("status").asString()).isEqualTo("cancelled");
+        assertThat(user.ended("a")).contains("{\"status\":\"cancelled\"}");
         assertThat(UpstreamStub.sent("PATCH", "/dodo/subscriptions/" + user.key("gone"))).isEmpty();
 
         // Events for the deleted account are accepted, so the provider stops retrying them.
@@ -534,6 +607,10 @@ class BillingTest extends ApiTest {
         }
     }
 
+    private static String page(String id) {
+        return "{\"session_id\":\"" + id + "\",\"checkout_url\":\"https://checkout.example/session\"}";
+    }
+
     /** A new account and the provider events about it. Ids are unique per account: all tests share one database. */
     private final class Buyer {
         final String access;
@@ -583,6 +660,11 @@ class BillingTest extends ApiTest {
             data.put("customer", Map.of("customer_id", key("cus")));
             data.put("metadata", Map.of("user_id", id, "plan", "lifetime"));
             return data;
+        }
+
+        /** What Dodo was told about the end of this subscription. */
+        List<String> ended(String name) {
+            return UpstreamStub.sent("PATCH", "/dodo/subscriptions/" + key(name)).stream().map(UpstreamStub.Request::body).toList();
         }
 
         void buyLifetime(String name, DodoTime at) throws Exception {

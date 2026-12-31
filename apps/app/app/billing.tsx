@@ -5,7 +5,7 @@ import type { BillingStatus } from '@scrosync/core';
 import { Badge, Button, Card, Loading, Row, Screen, Txt } from '@/components/ui';
 import { BillingIap } from '@/components/BillingIap';
 import { LegalLinks } from '@/components/LegalLinks';
-import { LIFETIME_WARNING, PlanCard } from '@/components/BillingPlanCard';
+import { PlanCard, lifetimeWarning } from '@/components/BillingPlanCard';
 import {
   STORE, STORE_NAME, checkoutResult, fetchBillingStatus, formatDate, manageStoreUrl, openCustomerPortal, openUrl, planLabel, renews,
   startCheckout,
@@ -36,7 +36,7 @@ function statusDetail(st: BillingStatus): string {
     return `Full hosted access until ${formatDate(st.trialEndsAt)}. Choose a plan before the trial ends to keep syncing and connectors running.`;
   }
   if (st.state === 'LIFETIME') {
-    return 'Hosted access stays active for this account under fair use. If you still have a monthly or annual plan, cancel it where you bought it: it does not stop on its own.';
+    return 'Hosted access stays active for this account under fair use. If you still have a plan from an app store, cancel it there: it does not stop on its own.';
   }
   if (st.state === 'ACTIVE') {
     if (st.cancelAtPeriodEnd) {
@@ -284,7 +284,7 @@ export default function Billing() {
               price="$59"
               sub="₹4,999 one-time"
               note="Pay once, keep hosted access · billed by Dodo Payments"
-              {...(hasPlan ? { warning: LIFETIME_WARNING } : {})}
+              {...(hasPlan ? { warning: lifetimeWarning(status.provider) } : {})}
               cta="Get lifetime"
               busy={busyPlan === 'lifetime'}
               disabled={busy}
@@ -293,7 +293,7 @@ export default function Billing() {
           </View>
         </>
       ) : (
-        <BillingIap userId={accountId} api={s.api} hasPlan={hasPlan} onEntitled={() => void load()} />
+        <BillingIap userId={accountId} api={s.api} hasPlan={hasPlan} provider={status.provider} onEntitled={() => void load()} />
       )}
 
       <Card>

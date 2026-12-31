@@ -104,7 +104,7 @@ Read the user's own watch history from the streaming services they choose, and g
 | Permission | Why |
 | --- | --- |
 | `scripting` | Runs the packaged history reader in the streaming service's tab that the extension opened, because the service shows the history only to the user's own signed-in browser. |
-| `storage` | Keeps the id of the tab of a running sync in session storage, so that a restarted service worker can still close that tab. No history is stored. |
+| `storage` | Keeps the id of the tab of a running sync in session storage, so that a restarted service worker can still close that tab. No history is stored. The addresses of servers that the user adds are kept in local storage. |
 | Content script on `https://scrosync.com/*` | Lets the ScroSync page ask for a sync and receive the result. It reads nothing on that page. |
 | Optional hosts of the streaming services | One set of addresses for each service. None is asked for at install. The user allows one service at a time on the extension's page, after reading what is collected. |
 | Optional `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*` | ScroSync is open source and many people run it on their own server, at an address nobody knows in advance. The user types that address on the extension's page, and the extension asks for that one host only. It never asks for all sites. The same content script then runs there. |
@@ -134,7 +134,17 @@ These answers, the extension's own page and the privacy policy must always say t
 
 ## Notes for the reviewer
 
-Chrome: "Test instructions". Firefox: "Notes to reviewer".
+Firefox: "Notes to reviewer", the long text. Chrome: "Test instructions", the short one, because it takes 500 characters.
+Chrome saves that page only together with the user name and password of the review account.
+
+```text
+1. Sign in to youtube.com (any account with watch history).
+2. Open https://scrosync.com/app and sign in with the test account.
+3. You > Streaming services > Connect next to YouTube. The extension's page opens.
+4. Choose "Agree and allow" next to YouTube.
+5. Back in ScroSync, reload and choose Sync now. The videos appear in the library. A second sync is refused for some hours, on purpose.
+Skip "Your own server". Code: github.com/scrosync/scrosync
+```
 
 ```text
 How to test (YouTube is the quickest: any Google account with some watch history works)
