@@ -1,7 +1,7 @@
 import { Linking } from 'react-native';
 import { PROVIDERS } from '@scrosync/adapters';
 import { Button, Card, Txt } from '@/components/ui';
-import { EXTENSION_URL } from '@/lib/links';
+import { EXTENSION_URL, HOSTED_APP } from '@/lib/links';
 import { STREAMING } from '@/lib/streaming';
 
 /** Web only: streaming services can be read only from the user's own signed-in browser, through the extension. */
@@ -20,6 +20,9 @@ export function ExtensionCard() {
       ) : (
         <Txt variant="sub" tone="muted">This server does not link to a store page. Ask the person who runs it for the extension, add it, then reload this page.</Txt>
       )}
+      {globalThis.location?.origin !== HOSTED_APP ? (
+        <Txt variant="sub" tone="muted" selectable>{`This page is not on scrosync.com. Choose the extension’s icon and add this address there: ${globalThis.location?.origin}`}</Txt>
+      ) : null}
     </Card>
   );
 }

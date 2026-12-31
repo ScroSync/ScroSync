@@ -3,13 +3,17 @@ import { expect, it } from 'vitest';
 import { manifest } from '../build.mjs';
 
 it('store builds trust only the real app and ask for no host at install', () => {
-  const chrome = manifest('chrome', { origins: ['https://app.example.com'], store: true });
-  expect(chrome.externally_connectable.matches).toEqual(['https://app.example.com/*']);
+  const chrome = manifest('chrome', { store: true });
   expect(chrome).not.toHaveProperty('host_permissions');
   expect(chrome.permissions).toEqual(['scripting', 'storage']);
   expect(chrome.description.length).toBeLessThanOrEqual(132);
-  expect(manifest('firefox', { origins: ['https://app.example.com'], store: true }).content_scripts[0].matches).toEqual(['https://app.example.com/*']);
-  expect(manifest('chrome', { origins: ['https://app.example.com'] }).externally_connectable.matches).toContain('http://localhost/*');
+  for (const browser of ['chrome', 'firefox', 'safari']) expect(manifest(browser, { store: true }).content_scripts[0].matches).toEqual(['https://scrosync.com/*']);
+  expect(manifest('chrome').content_scripts[0].matches).toContain('http://localhost/*');
+});
+
+it('has a toolbar button and tells Firefox users what it collects', () => {
+  expect(manifest('chrome')).toHaveProperty('action');
+  expect(manifest('firefox').browser_specific_settings.gecko.data_collection_permissions.required).toEqual(['browsingActivity', 'websiteContent']);
 });
 
 it('asks only for services that were checked against the real site', () => {

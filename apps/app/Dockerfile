@@ -3,7 +3,7 @@ FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88
 WORKDIR /src
 COPY . .
 # Baked into the page. All optional: by default the app talks to the address it is served from.
-ARG EXPO_PUBLIC_SERVER_URL EXPO_PUBLIC_EXTENSION_ID EXPO_PUBLIC_EXTENSION_URL
+ARG EXPO_PUBLIC_SERVER_URL EXPO_PUBLIC_EXTENSION_URL EXPO_PUBLIC_EXTENSION_URL_FIREFOX
 RUN bun install --frozen-lockfile --filter @scrosync/app --filter @scrosync/adapters \
     && bun run --filter @scrosync/adapters build \
     && bun run --filter @scrosync/app build

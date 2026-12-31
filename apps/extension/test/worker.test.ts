@@ -12,24 +12,23 @@ const event = () => {
 interface Tab { id: number; url: string; audible?: boolean; status: string; discarded?: boolean; muted?: boolean; active?: boolean }
 
 /** Just enough of chrome.* for the worker, recording every privileged call. */
-function fakeChrome(opts: { tabs?: Tab[]; granted?: boolean; page?: (args: unknown[]) => unknown; browser?: 'chrome' | 'firefox' | 'safari' }) {
+function fakeChrome(opts: { tabs?: Tab[]; granted?: boolean; page?: (args: unknown[]) => unknown; browser?: 'chrome' | 'firefox' | 'safari'; servers?: string[] }) {
   const session = new Map<string, unknown>();
   const tabs = new Map((opts.tabs ?? []).map((t) => [t.id, { ...t }]));
   const log: string[] = [];
   let nextId = 100;
-  const ev = { onMessageExternal: event(), onConnectExternal: event(), onConnect: event(), onMessage: event(), onUpdated: event() };
+  const ev = { onConnect: event(), onMessage: event(), onUpdated: event() };
   const chrome = {
     runtime: {
       id: 'ext',
-      getManifest: () => manifest(opts.browser ?? 'chrome', { origins: [] }),
+      getManifest: () => manifest(opts.browser ?? 'chrome'),
       getURL: (p: string) => `chrome-extension://ext/${p}`,
-      onMessageExternal: ev.onMessageExternal,
-      onConnectExternal: ev.onConnectExternal,
       onConnect: ev.onConnect,
       onMessage: ev.onMessage,
     },
     permissions: { contains: async () => opts.granted ?? true, remove: async () => true },
     storage: {
+      local: { get: async () => ({ servers: opts.servers }) },
       session: {
         get: async (k: string | null) => (k == null ? Object.fromEntries(session) : session.has(k) ? { [k]: session.get(k) } : {}),
         set: async (o: Record<string, unknown>) => void Object.entries(o).forEach(([k, v]) => session.set(k, v)),
@@ -147,31 +146,24 @@ describe('MV3 service worker', () => {
   it('answers ping with granted providers and opens the options page for a grant', async () => {
     const f = fakeChrome({});
     createWorker(f.chrome);
-    const ask = (msg: unknown) => new Promise<any>((r) => f.ev.onMessageExternal.fire(msg, {}, r));
+    const ask = (msg: unknown) => new Promise<any>((r) => f.ev.onMessage.fire({ __scrosyncApp: true, ...(msg as object) }, { id: 'ext', url: 'https://scrosync.com/app/' }, r));
     expect((await ask({ type: 'ping' })).granted).toContain('netflix');
     expect(await ask({ type: 'grant', provider: 'netflix' })).toEqual({ ok: true });
     expect(f.log).toEqual(['create chrome-extension://ext/options.html#netflix active=undefined']);
     expect(await ask({ type: 'grant', provider: 'nope' })).toEqual({ ok: false });
   });
 
-  it('listens to outside callers only where the manifest limits who they are', () => {
-    const outside = (browser: 'chrome' | 'firefox' | 'safari') => {
-      const f = fakeChrome({ browser });
-      createWorker(f.chrome);
-      return f.ev.onMessageExternal.ls.length + f.ev.onConnectExternal.ls.length;
-    };
-    expect([outside('chrome'), outside('firefox'), outside('safari')]).toEqual([2, 0, 0]);
-  });
-
-  it.each(['chrome', 'firefox', 'safari'] as const)('answers app content-script requests only from configured app origins (%s)', async (browser) => {
-    const f = fakeChrome({ browser });
+  it.each(['chrome', 'firefox', 'safari'] as const)('answers app content-script requests only from scrosync.com and the servers the user added (%s)', async (browser) => {
+    const f = fakeChrome({ browser, servers: ['https://home.example:8443'] });
     createWorker(f.chrome);
     const sender = { id: 'ext', url: 'http://localhost:8081/' };
     const ask = (msg: unknown, from: unknown) => new Promise<any>((r) => f.ev.onMessage.fire(msg, from, r));
     expect((await ask({ __scrosyncApp: true, type: 'ping' }, sender)).ok).toBe(true);
     expect(await ask({ __scrosyncApp: true, type: 'grant', provider: 'netflix' }, sender)).toEqual({ ok: true });
-    expect(f.ev.onMessage.fire({ __scrosyncApp: true, type: 'ping' }, { id: 'ext', url: 'https://evil.example/' })).toEqual([false]);
-    expect(f.ev.onMessage.fire({ __scrosyncApp: true, type: 'ping' }, { id: 'other', url: 'http://localhost:8081/' })).toEqual([false]);
+    expect((await ask({ __scrosyncApp: true, type: 'ping' }, { id: 'ext', url: 'https://home.example:8443/library' })).ok).toBe(true);
+    for (const from of [{ id: 'ext', url: 'https://evil.example/' }, { id: 'ext', url: 'https://home.example/' }, { id: 'other', url: 'http://localhost:8081/' }]) {
+      expect(await ask({ __scrosyncApp: true, type: 'ping' }, from)).toEqual({ ok: false });
+    }
   });
 
   it('runs a provider from an app content-script port after checking its origin', async () => {
@@ -185,7 +177,9 @@ describe('MV3 service worker', () => {
 
     const bad = { name: 'app-run', sender: { id: 'ext', url: 'https://evil.example/' }, postMessage: vi.fn(), disconnect: vi.fn(), onMessage: event(), onDisconnect: event() };
     f.ev.onConnect.fire(bad);
-    expect(bad.disconnect).toHaveBeenCalled();
+    bad.onMessage.fire(runMsg);
+    await vi.waitFor(() => expect(bad.disconnect).toHaveBeenCalled());
+    expect(f.log.filter((l) => l.startsWith('create'))).toHaveLength(1);
   });
 });
 

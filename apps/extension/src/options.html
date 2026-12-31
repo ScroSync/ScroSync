@@ -4,22 +4,111 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ScroSync Companion</title>
+    <link rel="icon" href="icons/icon-32.png" />
     <style>
-      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-      body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-      li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid #8884; }
-      li.focus { font-weight: 600; }
-      button { font: inherit; padding: 0.35rem 0.8rem; }
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f6f3;
+        --card: #ffffff;
+        --text: #141416;
+        --muted: #5f5f67;
+        --border: #e2e0da;
+        --link: #7a5200;
+        font: 15px/1.5 system-ui, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #0b0b0d; --card: #17171b; --text: #f4f4f5; --muted: #9a9aa3; --border: #2a2a31; --link: #f5b841; }
+      }
+      /* Chrome gives extension pages a body font of its own, at 75 %. */
+      body { font: inherit; max-width: 66rem; margin: 0 auto; padding: 1.5rem; background: var(--bg); color: var(--text); }
+      header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+      header img { width: 52px; height: 52px; }
+      h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; }
+      header p, dd, .note { margin: 0; color: var(--muted); }
+      h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+      main, .side { display: grid; gap: 1.25rem; align-items: start; }
+      main { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
+      section { padding: 1.5rem; border: 1px solid var(--border); border-radius: 20px; background: var(--card); }
+      dl { display: grid; gap: 0.8rem; margin: 0; font-size: 0.9rem; }
+      dt { font-weight: 700; }
+      ul { margin: 0; padding: 0; list-style: none; }
+      li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.55rem 0; border-top: 1px solid var(--border); }
+      li:first-child { border-top: 0; padding-top: 0; }
+      li.focus { font-weight: 700; }
+      li small { display: block; font-weight: 400; color: var(--muted); }
+      button { flex: none; padding: 0.5rem 1rem; border: 1px solid transparent; border-radius: 999px; background: #f5b841; color: #1a1200; font: inherit; font-weight: 700; cursor: pointer; }
+      button.remove { border-color: var(--border); background: none; color: var(--text); }
+      button:focus-visible, a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+      a { color: var(--link); }
+      form { display: flex; gap: 0.75rem; margin-top: 0.9rem; }
+      input { flex: 1; min-width: 0; padding: 0.5rem 1rem; border: 1px solid var(--muted); border-radius: 999px; background: none; color: inherit; font: inherit; }
+      input:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+      #servers:not(:empty) { margin-top: 0.9rem; }
+      #servers span { min-width: 0; overflow-wrap: anywhere; }
+      .note { margin-top: 1rem; font-size: 0.85rem; }
+      h2 + .note { margin-top: -0.5rem; }
+      [role="status"] { color: var(--text); font-weight: 700; }
+      [role="status"]:empty { display: none; }
     </style>
   </head>
   <body>
-    <h1>ScroSync Companion</h1>
-    <p>
-      Allow access to a streaming service to let ScroSync read your watch history from your own signed-in tab. Reads
-      only, at most every 6–12 hours, never your password or payment pages. Sign in to the service in a normal tab
-      first.
-    </p>
-    <ul id="providers"></ul>
+    <header>
+      <img src="icons/icon-96.png" alt="" />
+      <div>
+        <h1>ScroSync Companion</h1>
+        <p>Choose the services that ScroSync may read. It can read none of them until you agree here.</p>
+      </div>
+    </header>
+    <main>
+      <section aria-labelledby="notice">
+        <h2 id="notice">What you agree to</h2>
+        <dl>
+          <div>
+            <dt>What it reads</dt>
+            <dd>The movies, episodes and videos you watched or started, when, and how far you got. Also a scrambled code of the profile in use, so that two profiles are never mixed.</dd>
+          </div>
+          <div>
+            <dt>How it reads</dt>
+            <dd>It opens the service in a muted background tab, with the sign-in this browser already has, and closes it again. That sign-in stays in the service’s own page. It does this only while ScroSync is open, at most every 6 to 12 hours. It never changes anything there.</dd>
+          </div>
+          <div>
+            <dt>Where it goes</dt>
+            <dd>To the ScroSync page in this browser, which saves it on your ScroSync server. In Hybrid mode the server can read it. In Strict E2EE it is encrypted first. Trackers and media servers get it only if you connect them.</dd>
+          </div>
+          <div>
+            <dt>Who else sees titles</dt>
+            <dd>The ScroSync page asks Wikidata, Wikipedia and TVmaze about the titles, and TMDB if you added a token.</dd>
+          </div>
+          <div>
+            <dt>What it never reads</dt>
+            <dd>Your password, your payment details and the other tabs you have open.</dd>
+          </div>
+          <div>
+            <dt>How to stop</dt>
+            <dd>Remove access here, or remove the extension. Plays already in your library stay until you delete them.</dd>
+          </div>
+        </dl>
+        <p class="note"><a href="https://scrosync.com/privacy" target="_blank" rel="noreferrer">Privacy policy</a></p>
+      </section>
+      <div class="side">
+        <section aria-labelledby="services">
+          <h2 id="services">Streaming services</h2>
+          <ul id="providers"></ul>
+          <p class="note" id="status" role="status"></p>
+          <p class="note">Sign in to the service in a normal tab first. Connect only accounts that are yours. ScroSync is not affiliated with these services.</p>
+        </section>
+        <section aria-labelledby="own">
+          <h2 id="own">Your own server</h2>
+          <p class="note">With scrosync.com there is nothing to do here. If you run ScroSync yourself, add its address. It can then ask for the services you allow above, so add only a server you trust.</p>
+          <form id="add">
+            <input id="address" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://scrosync.example.com" aria-label="Address of your ScroSync server" required />
+            <button>Add</button>
+          </form>
+          <ul id="servers"></ul>
+          <p class="note" id="server-status" role="status"></p>
+        </section>
+      </div>
+    </main>
     <script src="options.js"></script>
   </body>
 </html>
