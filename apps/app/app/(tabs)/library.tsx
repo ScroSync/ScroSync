@@ -3,8 +3,9 @@ import { Linking, Pressable, ScrollView, useWindowDimensions, View } from 'react
 import { router } from 'expo-router';
 import { Artwork, Button, Card, Chip, Chips, Divider, Empty, Icon, Loading, Poster, Progress, Screen, Section, Segmented, Ticks, Txt, useTheme } from '@/components/ui';
 import { LibraryLists } from '@/components/library/LibraryLists';
+import { LibraryVideos } from '@/components/library/LibraryVideos';
 import { openInLabel, useOpenIn } from '@/components/title/OpenInButton';
-import { STATUS_LABEL, libraryEntries, type Entry } from '@/lib/media';
+import { STATUS_LABEL, libraryEntries, videosOf, type Entry } from '@/lib/media';
 import { today, useLibrary, useServices } from '@/storage/ServicesProvider';
 
 const FILTERS: { label: string; test: (e: Entry) => boolean }[] = [
@@ -16,7 +17,7 @@ const FILTERS: { label: string; test: (e: Entry) => boolean }[] = [
   { label: 'Rated', test: (e) => e.rating != null },
 ];
 
-const SEGMENTS = ['Shows', 'Movies', 'Lists'];
+const SEGMENTS = ['Shows', 'Movies', 'Videos', 'Lists'];
 const KIND_FILTERS: Record<number, (e: Entry) => boolean> = {
   0: (e) => e.kind === 'show',
   1: (e) => e.kind === 'movie',
@@ -33,7 +34,9 @@ export default function Library() {
   const [filter, setFilter] = useState(0);
   if (!data) return <Loading />;
   const all = libraryEntries(data, today());
-  const ofKind = seg === 2 ? [] : all.filter(KIND_FILTERS[seg]!);
+  const videos = videosOf(data.events);
+  const titles = KIND_FILTERS[seg];
+  const ofKind = titles ? all.filter(titles) : [];
   const entries = ofKind.filter(FILTERS[filter]!.test);
   // "All" is the front page: the last title watched and a shelf per status. The list view and every other filter show plain entries.
   const front = grid && filter === 0;
@@ -53,13 +56,15 @@ export default function Library() {
   return (
     <Screen
       title="Library"
-      actions={seg === 2 ? [] : [{ icon: grid ? 'rows-3' : 'layout-grid', label: grid ? 'Show as list' : 'Show as grid', onPress: () => setGrid(!grid) }]}
+      actions={!titles ? [] : [{ icon: grid ? 'rows-3' : 'layout-grid', label: grid ? 'Show as list' : 'Show as grid', onPress: () => setGrid(!grid) }]}
       onRefresh={() => void s.sync()}
       refreshing={s.syncing}
       glow={last?.posterPath ?? null}
     >
       <Segmented items={SEGMENTS} value={seg} onChange={setSeg} />
       {seg === 2 ? (
+        <LibraryVideos videos={videos} />
+      ) : seg === 3 ? (
         <LibraryLists />
       ) : (
         <>
@@ -71,7 +76,7 @@ export default function Library() {
             </Chips>
           )}
           {entries.length === 0 ? (
-            all.length === 0 && filter === 0 ? (
+            all.length === 0 && videos.length === 0 && filter === 0 ? (
               <Empty art="empty-library" title="Your library is empty" actions={<Button icon="search" label="Search for a show" onPress={() => router.push('/search')} />}>
                 Titles you watch or add to your watchlist appear here.
               </Empty>

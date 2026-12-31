@@ -29,6 +29,11 @@ describe('stats', () => {
     expect(s.heatmap['2026-12-01']).toBe(2);
   });
 
+  it('a YouTube video is a play, but no movie, and its length is not known', () => {
+    const video = { ...play('2026-12-01T00:00:00Z', 'youtube', 'movie', ''), canonicalKey: null };
+    expect(computeStats([video], { timeZone: 'UTC', today: '2026-12-02' })).toMatchObject({ plays: 1, movies: 0, episodes: 0, minutes: 0, byProvider: { youtube: { plays: 1, minutes: 0 } } });
+  });
+
   it('daily streak counts through yesterday; weekly streak spans ISO weeks', () => {
     const s = computeStats(events, { timeZone: 'UTC', today: '2026-12-02', details });
     expect(s.currentDailyStreak).toBe(3);

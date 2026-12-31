@@ -67,7 +67,8 @@ export class Resolver {
   /** keep: false looks up and searches only, storing and sharing nothing: for items whose title ids were made up here. */
   async resolve(items: SvodItem[], { keep = true }: { keep?: boolean } = {}): Promise<Resolution[]> {
     const titles = new Map<string, SvodItem>();
-    for (const i of items) titles.set(mapKey(titleKey(i)), titles.get(mapKey(titleKey(i))) ?? i);
+    // A YouTube video is no movie: one that only shares a name with a movie must not count as it, here or in a tracker.
+    for (const i of items) if (i.provider !== 'youtube') titles.set(mapKey(titleKey(i)), titles.get(mapKey(titleKey(i))) ?? i);
     const found = new Map<string, Mapping>();
     for (const [k, i] of titles) {
       const m = await this.deps.l1.get(titleKey(i).provider, titleKey(i).providerItemId);

@@ -142,7 +142,7 @@ Chrome saves that page only together with the user name and password of the revi
 2. Open https://scrosync.com/app and sign in with the test account.
 3. You > Streaming services > Connect next to YouTube. The extension's page opens.
 4. Choose "Agree and allow" next to YouTube.
-5. Back in ScroSync, reload and choose Sync now. The videos appear in the library. A second sync is refused for some hours, on purpose.
+5. Back in ScroSync, reload and choose Sync now. The videos appear in Library > Videos. A second sync is refused for some hours, on purpose.
 Skip "Your own server". Code: github.com/scrosync/scrosync
 ```
 
@@ -153,7 +153,7 @@ You do not need the part "Your own server" of the extension's page. It is for pe
 2. Open https://scrosync.com/app and sign in with the test account.
 3. Open You > Streaming services and choose Connect next to YouTube. The page of the extension opens.
 4. Choose "Agree and allow" next to YouTube and accept the browser's question.
-5. Go back to ScroSync, reload the page and choose Sync now. A muted background tab opens and closes. The videos then appear in the library.
+5. Go back to ScroSync, reload the page and choose Sync now. A muted background tab opens and closes. The videos then appear in Library > Videos.
 A second sync of the same service is refused for 6 to 12 hours. This is on purpose, to keep the load on the services low.
 
 What the code does in a streaming service's tab

@@ -124,7 +124,7 @@ export default function Stats() {
           <View key={p} className="gap-1.5">
             <View className="flex-row justify-between gap-3">
               <Txt className="flex-1">{PROVIDERS[p]?.name ?? p}</Txt>
-              <Txt variant="sub" tone="muted">{v.plays} plays · {Math.round(v.minutes / 60)} h</Txt>
+              <Txt variant="sub" tone="muted">{v.plays} plays{v.minutes > 0 ? ` · ${Math.round(v.minutes / 60)} h` : ''}</Txt>
             </View>
             <Progress pct={(v.plays / Math.max(1, stats.plays)) * 100} />
           </View>

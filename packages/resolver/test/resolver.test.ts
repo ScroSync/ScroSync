@@ -95,6 +95,14 @@ describe('3-tier resolver', () => {
     expect(l1.map.has('netflix|m1')).toBe(true);
   });
 
+  it('never takes a YouTube video for the movie of the same name, nor looks it up', async () => {
+    const { source, calls } = tmdb();
+    const l2 = { resolveBatch: async () => Promise.reject(new Error('asked the catalog')), share: async () => {} };
+    const [res] = await new Resolver({ l1: memoryL1().cache, l2, l3: source }).resolve([item({ provider: 'youtube', title: 'Dhurandhar Returns' })]);
+    expect(res).toMatchObject({ decision: 'unmatched', canonicalKey: null, candidates: [] });
+    expect(calls).toEqual([]);
+  });
+
   it('falls back through regional languages (en-IN, hi-IN) before giving up', async () => {
     const { source, calls } = tmdb();
     const [res] = await new Resolver({ l1: memoryL1().cache, l3: source }).resolve([item({ title: 'Dhurandhar Returns' })]);

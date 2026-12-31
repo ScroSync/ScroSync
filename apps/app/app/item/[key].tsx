@@ -8,12 +8,9 @@ import { openInLabel, useOpenIn } from '@/components/title/OpenInButton';
 import { Facts, PeopleRow, money, useTitleDetails } from '@/components/title/details';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/errors';
-import { STATUS_LABEL, idsOf, libraryEntries, shareTitle, stremioUrl, titleOf } from '@/lib/media';
+import { STATUS_LABEL, dayOf, idsOf, libraryEntries, shareTitle, stremioUrl, titleOf } from '@/lib/media';
 import { refreshMetadata } from '@/storage/metadata';
 import { today, useLibrary, useServices } from '@/storage/ServicesProvider';
-
-/** The local day of a play. One known only by its date is stored as midnight UTC, which is the day before in the Americas. */
-const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, Date.parse(iso) % 86_400_000 === 0 ? { timeZone: 'UTC' } : undefined);
 
 /** A release day like "23 Dec", with the year when it is not this one. */
 const airDay = (day: string) =>
