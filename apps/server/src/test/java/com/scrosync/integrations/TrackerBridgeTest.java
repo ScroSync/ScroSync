@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.client.HttpClientErrorException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** A server without its own tracker apps, like the hosted one for SIMKL. */
+/** A server without its own tracker apps, like the hosted one. */
 class TrackerBridgeTest {
 
     private final JsonMapper json = JsonMapper.builder().build();
@@ -24,9 +24,11 @@ class TrackerBridgeTest {
     }
 
     @Test
-    void aSimklSignInMadeWithAnAppTheServerNoLongerHasMustBeRenewed() {
-        var simkl = new Connection(UUID.randomUUID(), "SIMKL", null, null, "TWO_WAY", null, "OK", null, null);
-        assertThatThrownBy(() -> trackers.sync(UUID.randomUUID(), simkl, json.valueToTree(Map.of("token", "t"))))
-                .isInstanceOf(HttpClientErrorException.Unauthorized.class);
+    void aSignInMadeWithAnAppTheServerNoLongerHasMustBeRenewed() {
+        for (String type : new String[] {"TRAKT", "SIMKL"}) {
+            var tracker = new Connection(UUID.randomUUID(), type, null, null, "TWO_WAY", null, "OK", null, null);
+            assertThatThrownBy(() -> trackers.sync(UUID.randomUUID(), tracker, json.valueToTree(Map.of("token", "t"))))
+                    .isInstanceOf(HttpClientErrorException.Unauthorized.class);
+        }
     }
 }

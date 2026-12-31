@@ -128,9 +128,8 @@ services:
       IAPKIT_PRODUCT_LIFETIME: ${IAPKIT_PRODUCT_LIFETIME:-}
       IAPKIT_ACCEPT_SANDBOX: ${IAPKIT_ACCEPT_SANDBOX:-false}
       IAPKIT_SANDBOX_USERS: ${IAPKIT_SANDBOX_USERS:-}
-      SCROSYNC_TRAKT_CLIENT_ID: ${SCROSYNC_TRAKT_CLIENT_ID:-}
-      SCROSYNC_TRAKT_CLIENT_SECRET: ${SCROSYNC_TRAKT_CLIENT_SECRET:-}
-      # No SIMKL app here: SIMKL wants a commercial licence above $150 a month, so users bring their own.
+      # No tracker apps here, so users bring their own: SIMKL wants a commercial licence above $150 a month, and a Trakt
+      # app without Production access lets in only its owner and 16 invited people.
       # Public web origin if the Expo web app is served from a different domain than the API.
       SCROSYNC_CORS_ALLOWED_ORIGINS: ${SCROSYNC_CORS_ALLOWED_ORIGINS:-}
     ports:

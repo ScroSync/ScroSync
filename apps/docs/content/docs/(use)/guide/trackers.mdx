@@ -8,7 +8,15 @@ icon: RefreshCw
 After this, what you watch goes from ScroSync to your tracker, and from your tracker to ScroSync. You need an account on
 the tracker. Your ScroSync account must be in Hybrid mode.
 
+<Callout title="Moving from Trakt?">
+You do not have to connect it. [Import your Trakt export](/docs/guide/import-history#move-from-trakt) once: one ZIP file
+brings your history, ratings and watchlist.
+</Callout>
+
 ## Connect Trakt
+
+Trakt connects through a free API app in your own Trakt account. You make it once. You need a GitHub account, because
+Trakt asks for one. You do not need Trakt VIP. If your server has its own Trakt app, ScroSync skips steps 2 and 3.
 
 <Steps>
 <Step>
@@ -18,7 +26,18 @@ Open **You**, then **Integrations**. Under **Trackers**, tap **Connect** next to
 </Step>
 <Step>
 
-The Trakt website opens. ScroSync shows a code. Enter that code on the website and approve ScroSync.
+Open [Create an app](https://developer.trakt.tv/apps/new) on Trakt and link your GitHub account if it asks. Enter any
+name and keep the type **Development**. As redirect URI, enter `urn:ietf:wg:oauth:2.0:oob`. Tap **Create app**.
+
+</Step>
+<Step>
+
+Copy the **Client ID** of the app, paste it into ScroSync and tap **Continue**.
+
+</Step>
+<Step>
+
+The Trakt website opens. ScroSync shows a code. Enter that code on the website and approve your app.
 
 </Step>
 <Step>
@@ -82,13 +101,12 @@ You can link one account per tracker. To change it, tap **Remove** next to the t
 
 - **"Not approved yet. Try again in a moment."** Finish the steps on the website first, then tap **I've approved it**
   again.
-- **"SIMKL does not accept this client ID."** Copy it again from the SIMKL developer settings. If it still fails, the app
-  has another type. The type cannot change, so create a new app with the type **TV, devices & command line**.
-- **"This server is not set up for that tracker."** The person who runs your server has not turned it on. If that is you,
-  see [Server configuration](/docs/integrations#server-configuration).
+- **"The tracker does not accept this client ID."** Copy it again from the page of your app. If SIMKL still refuses it,
+  the app has another type. The type cannot change, so create a new app with the type **TV, devices & command line**.
 - **Trakt says "Connection limit reached".** A free Trakt account can link two apps like ScroSync. Remove one in your
   Trakt settings under Apps.
-- **The connection says "Signed out".** Tap **Reconnect** and approve ScroSync again. Nothing is lost.
+- **The connection says "Signed out".** Tap **Reconnect** and approve the app again. Nothing is lost. Trakt deletes apps
+  that nobody used for 30 days. If yours is gone, create a new one.
 
 ## Next
 

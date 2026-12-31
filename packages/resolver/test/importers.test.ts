@@ -1,7 +1,8 @@
+import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Library, LocalStore, type Mapping } from '@scrosync/core';
 import { nodeDriver } from '../../core/test/nodeDriver';
-import { Resolver, applyImport, exportScroSync, importScroSync, ingest, parseCsv, parseImdb, parseImportFile, parseLetterboxd, parseMyDramaList, parseTrakt, rematch, resolveReview, type ReviewEntry, type SearchHit, type TmdbSource } from '../src';
+import { Resolver, applyImport, exportScroSync, importScroSync, ingest, parseCsv, parseImdb, parseImportFile, parseLetterboxd, parseMyDramaList, parseTrakt, parseTraktZip, rematch, resolveReview, type ReviewEntry, type SearchHit, type TmdbSource } from '../src';
 
 // Synthetic export files in each service's documented column layout.
 const TRAKT_HISTORY = [
@@ -292,6 +293,25 @@ describe('applying imports', () => {
       expect(reviews.map((d) => d.data.items.length)).toEqual([16]);
       expect(report).toMatchObject({ plays: 32, ratings: 1, unmatched: 1 });
     });
+  });
+
+  it('Trakt ZIP: every part of the history, ratings and watchlist, and nothing twice', async () => {
+    const { store, library } = await fresh();
+    const file = (data: unknown) => strToU8(JSON.stringify(data));
+    const watchlisted = { listed_at: '2026-11-04T10:00:00.000Z', type: 'episode', show: { title: 'Severance', ids: { tmdb: 95396 } }, episode: { season: 1, number: 1 } };
+    const zip = zipSync({
+      'user-profile.json': file({ username: 'someone' }),
+      'watched-history-1.json': file([TRAKT_HISTORY[0]]),
+      'watched-history-2.json': file([TRAKT_HISTORY[1]]),
+      'watched-movies.json': file([{ plays: 1, last_watched_at: '2026-11-01T20:00:30.000Z', movie: TRAKT_HISTORY[0]!.movie }]),
+      'ratings-movies.json': file(TRAKT_RATINGS),
+      'ratings-seasons.json': file([]),
+      'lists-watchlist.json': file([...TRAKT_WATCHLIST, watchlisted]),
+      'comments-movies.json': file([{ comment: {} }]),
+    });
+    const report = await applyImport(library, store, 'trakt', parseTraktZip(zip), { resolver: resolver(), timeZone: 'UTC' });
+    expect(report).toEqual({ plays: 2, ratings: 1, watchlist: 1, review: 0, unmatched: 0 });
+    expect(() => parseTraktZip(zipSync({ 'diary.csv': strToU8(LB_DIARY) }))).toThrow('unrecognised ZIP');
   });
 
   it('Trakt watched-shows.json: one play per episode, at the time it was last watched', async () => {

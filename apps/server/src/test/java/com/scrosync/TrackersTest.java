@@ -121,6 +121,30 @@ class TrackersTest extends ApiTest {
         }
     }
 
+    @Test
+    void aUsersOwnTraktAppIsUsedWithoutTheServersSecret() throws Exception {
+        String access = accessToken();
+        var own = Map.of("clientId", "own-app");
+        UpstreamStub.route("POST /trakt/oauth/device/code", "!401 {\"error\":\"invalid_client\"}");
+        var refused = call("POST", "/api/v1/integrations/trackers/TRAKT/start", access, own);
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.body().get("error").asString()).isEqualTo("TRACKER_APP_REJECTED");
+
+        UpstreamStub.route("POST /trakt/oauth/device/code", "{\"device_code\":\"d\",\"user_code\":\"C\",\"verification_url\":\"https://trakt.tv/activate\"}");
+        assertThat(call("POST", "/api/v1/integrations/trackers/TRAKT/start", access, own).status()).isEqualTo(200);
+        assertThat(UpstreamStub.sent("POST", "/trakt/oauth/device/code").getLast().body()).contains("\"client_id\":\"own-app\"");
+        traktRoutes("{\"access_token\":\"t\",\"refresh_token\":\"r\",\"expires_in\":1}");
+        String id = connect(access, "TRAKT", Map.of("deviceCode", "d", "clientId", "own-app"));
+        assertThat(UpstreamStub.sent("POST", "/trakt/oauth/device/token").getLast().body()).contains("\"client_id\":\"own-app\"").doesNotContain("client_secret");
+        UpstreamStub.route("POST /trakt/oauth/token", "{\"access_token\":\"t2\",\"refresh_token\":\"r2\",\"expires_in\":1}");
+        // Each sync renews the sign-in, so the second one shows that the app is still known after a renewal.
+        for (int i = 0; i < 2; i++) {
+            assertThat(sync(access, id).body().get("status").asString()).isEqualTo("OK");
+            assertThat(UpstreamStub.sent("POST", "/trakt/oauth/token").getLast().body()).contains("\"client_id\":\"own-app\"").doesNotContain("client_secret");
+            assertThat(UpstreamStub.sent("GET", "/trakt/sync/history").getLast().headers().getFirst("trakt-api-key")).isEqualTo("own-app");
+        }
+    }
+
     private String connect(String access, String type, Map<String, ?> body) throws Exception {
         var conn = call("POST", "/api/v1/integrations/trackers/" + type + "/complete", access, body);
         assertThat(conn.status()).as(String.valueOf(conn.body())).isEqualTo(201);

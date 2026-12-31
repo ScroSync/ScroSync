@@ -42,7 +42,7 @@ class ConnectionsController {
                         @Size(max = 128) String externalUserId,
                         @Pattern(regexp = DIRECTIONS) String syncDirection) {}
 
-    /** clientId: the user's own API app at SIMKL. Without one the server's app is used. */
+    /** clientId: the user's own API app at the tracker. Without one the server's app is used. */
     record StartTracker(@Pattern(regexp = CLIENT_ID) String clientId) {}
 
     record CompleteTracker(@NotBlank @Size(max = 500) String deviceCode, @Pattern(regexp = CLIENT_ID) String clientId) {}

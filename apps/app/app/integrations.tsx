@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
+import { router } from 'expo-router';
 import { Linking, View } from 'react-native';
 import { z } from 'zod';
 import { Button, Card, Chip, Divider, Field, ListRow, Row, Screen, Section, Txt } from '@/components/ui';
@@ -13,8 +14,17 @@ const LABEL: Record<Scope, string> = { STREMIO_ADDON: 'Stremio addon', WEBHOOK_J
 const DIRECTIONS = ['INBOUND', 'TWO_WAY', 'OUTBOUND'] as const;
 const DIR_LABEL: Record<string, string> = { INBOUND: 'Import only', TWO_WAY: 'Two-way', OUTBOUND: 'Export only' };
 const TRACKER_NAME: Record<string, string> = { TRAKT: 'Trakt', SIMKL: 'SIMKL' };
-/** SIMKL is free only for services that earn little, so a server without its own app asks each user for theirs. */
-const SIMKL_SETTINGS = 'https://simkl.com/settings/developer/';
+/** A server without its own app asks each user for theirs: SIMKL is free only for services that earn little, and a new Trakt app lets in only its owner and 16 invited people. */
+const OWN_APP: Record<string, { url: string; steps: string[] }> = {
+  TRAKT: {
+    url: 'https://developer.trakt.tv/apps/new',
+    steps: ['1. Open the page below and create a Development app. Any name works. Trakt asks you to link a GitHub account first.', '2. As redirect URI, enter urn:ietf:wg:oauth:2.0:oob', '3. Copy its Client ID and paste it here.'],
+  },
+  SIMKL: {
+    url: 'https://simkl.com/settings/developer/',
+    steps: ['1. Open the page below and create an AUTH V2 app. Any name works.', '2. As type, choose "TV, devices & command line".', '3. Copy its Client ID and paste it here.'],
+  },
+};
 const pretty = (type: string) => type.charAt(0) + type.slice(1).toLowerCase();
 
 const TokenInfo = z.array(z.object({ id: z.string(), scope: z.string(), label: z.string().nullish(), revoked: z.boolean(), lastUsedAt: z.string().nullish() }));
@@ -33,7 +43,7 @@ export default function Integrations() {
   const [form, setForm] = useState({ type: 'JELLYFIN', baseUrl: '', token: '', externalUserId: '', syncDirection: 'TWO_WAY' as string });
   const [tracker, setTracker] = useState<{ type: string; userCode?: string | null; verificationUrl: string; deviceCode?: string | null; clientId?: string } | null>(null);
   /** The client ID being typed, or null while the form is closed. */
-  const [simklApp, setSimklApp] = useState<string | null>(null);
+  const [ownApp, setOwnApp] = useState<{ type: string; clientId: string } | null>(null);
   const [pending, setPending] = useState<{ kind: 'plex'; id: number; authUrl: string } | { kind: 'stremio'; code: string; link: string } | null>(null);
 
   const run = async (fn: () => Promise<void>) => {
@@ -81,14 +91,14 @@ export default function Integrations() {
   const connectTracker = (type: string, clientId?: string) =>
     run(async () => {
       setTracker(null);
-      if (!clientId) setSimklApp(null);
+      if (!clientId) setOwnApp(null);
       const start = s.api.request('POST', `/api/v1/integrations/trackers/${type}/start`, clientId ? { clientId } : undefined, z.object({ userCode: z.string().nullish(), verificationUrl: z.string(), deviceCode: z.string().nullish() }));
       const r = await start.catch((e) => {
-        if (clientId || type !== 'SIMKL' || errorCode(e) !== 'TRACKER_NOT_CONFIGURED') throw e;
+        if (clientId || errorCode(e) !== 'TRACKER_NOT_CONFIGURED') throw e;
         return null;
       });
-      if (!r) return setSimklApp('');
-      setSimklApp(null);
+      if (!r) return setOwnApp({ type, clientId: '' });
+      setOwnApp(null);
       setTracker({ type, ...r, clientId });
       await Linking.openURL(r.verificationUrl);
     });
@@ -223,16 +233,21 @@ export default function Integrations() {
           );
         })}
       </Card>
-      {simklApp != null ? (
+      {ownApp ? (
         <Card>
-          <Txt variant="label" tone="muted">Your own SIMKL app</Txt>
-          <Txt>SIMKL connects through a free API app in your own account. You make it once.</Txt>
-          <Txt>1. Open the SIMKL developer settings and create an AUTH V2 app. Any name works.</Txt>
-          <Txt>2. As type, choose "TV, devices & command line".</Txt>
-          <Txt>3. Copy its Client ID and paste it here.</Txt>
-          <Button size="sm" kind="outline" label="Open SIMKL developer settings" onPress={() => void Linking.openURL(SIMKL_SETTINGS)} />
-          <Field label="SIMKL client ID" value={simklApp} onChangeText={setSimklApp} autoCapitalize="none" autoCorrect={false} />
-          <Button size="sm" label="Continue" disabled={!simklApp.trim()} onPress={() => void connectTracker('SIMKL', simklApp.trim())} />
+          <Txt variant="label" tone="muted">Your own {TRACKER_NAME[ownApp.type]} app</Txt>
+          <Txt>{TRACKER_NAME[ownApp.type]} connects through a free API app in your own account. You make it once.</Txt>
+          {OWN_APP[ownApp.type]!.steps.map((step) => <Txt key={step} selectable>{step}</Txt>)}
+          <Button size="sm" kind="outline" label={`Open ${TRACKER_NAME[ownApp.type]} developer settings`} onPress={() => void Linking.openURL(OWN_APP[ownApp.type]!.url)} />
+          <Field label={`${TRACKER_NAME[ownApp.type]} client ID`} value={ownApp.clientId} onChangeText={(clientId) => setOwnApp({ ...ownApp, clientId })} autoCapitalize="none" autoCorrect={false} />
+          <Button size="sm" label="Continue" disabled={!ownApp.clientId.trim()} onPress={() => void connectTracker(ownApp.type, ownApp.clientId.trim())} />
+          {ownApp.type === 'TRAKT' ? (
+            <>
+              <Divider />
+              <Txt>Only moving your history over? Import your Trakt export instead. It needs no app.</Txt>
+              <Button size="sm" kind="outline" label="Import a Trakt export" onPress={() => router.push('/import')} />
+            </>
+          ) : null}
         </Card>
       ) : null}
       {tracker ? (

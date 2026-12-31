@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -45,8 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Trakt and SIMKL bridges (official OAuth APIs, allowed by invariant 1). Opt-in per account and only with a client id:
- * the operator's, or for SIMKL the user's own, because SIMKL is free only for services that earn less than $150 a month.
- * Trakt is free for paid services too.
+ * the operator's or the user's own. SIMKL is free only for services that earn less than $150 a month, and a new Trakt app
+ * lets in only its owner and 16 invited people.
  *
  * <p>Two-way: pulls watched history and episode playback progress, and pushes new completed plays and episode resume
  * points. History is deduplicated per item with the latest watched timestamp winning.
@@ -88,16 +89,18 @@ class TrackerBridge {
         this.simklId = simklId;
     }
 
-    /** clientId: the user's own SIMKL app, or null to use the server's. */
+    /** clientId: the user's own app at the tracker, or null to use the server's. */
     Start start(String type, String clientId) {
         return switch (type) {
             case "TRAKT" -> {
-                var r = Http.client(traktAuthUrl, Map.of()).post().uri("/oauth/device/code").body(Map.of("client_id", app(null, traktId))).retrieve().body(JsonNode.class);
+                String app = app(clientId, traktId);
+                var r = signIn(() -> traktAuth("/oauth/device/code", Map.of("client_id", app)));
                 yield new Start(type, r.path("user_code").asString(), r.path("verification_url").asString(), r.path("device_code").asString(),
                         r.path("interval").asInt(5), r.path("expires_in").asInt(600));
             }
             case "SIMKL" -> {
-                var r = simklSignIn(app(clientId, simklId), "/oauth2/device", Map.of("scope", "media:read media:write"));
+                String app = app(clientId, simklId);
+                var r = signIn(() -> simklAuth(app, "/oauth2/device", Map.of("scope", "media:read media:write")));
                 yield new Start(type, r.path("user_code").asString(), r.path("verification_uri").asString("https://simkl.com/pin"), r.path("device_code").asString(),
                         r.path("interval").asInt(5), r.path("expires_in").asInt(900));
             }
@@ -108,12 +111,11 @@ class TrackerBridge {
     /** The credentials to store once the user approved the code; empty while pending. */
     Optional<Map<String, Object>> poll(String type, String deviceCode, String clientId) {
         try {
-            JsonNode r = switch (type) {
-                case "TRAKT" -> Http.client(traktAuthUrl, Map.of()).post().uri("/oauth/device/token")
-                        .body(traktApp(Map.of("code", deviceCode))).retrieve().body(JsonNode.class);
-                case "SIMKL" -> simklSignIn(app(clientId, simklId), "/oauth2/token", Map.of("grant_type", "urn:ietf:params:oauth:grant-type:device_code", "device_code", deviceCode));
+            JsonNode r = signIn(() -> switch (type) {
+                case "TRAKT" -> traktAuth("/oauth/device/token", traktApp(app(clientId, traktId), Map.of("code", deviceCode)));
+                case "SIMKL" -> simklAuth(app(clientId, simklId), "/oauth2/token", Map.of("grant_type", "urn:ietf:params:oauth:grant-type:device_code", "device_code", deviceCode));
                 default -> throw new ApiException(HttpStatus.BAD_REQUEST, "NO_DEVICE_FLOW");
-            };
+            });
             return credentials(r, clientId);
         } catch (RestClientResponseException e) {
             // Trakt and SIMKL answer 400 while the user has not approved yet, 429 if polled too fast.
@@ -122,12 +124,16 @@ class TrackerBridge {
         }
     }
 
-    /** Adds who we are. New Trakt apps get no client secret, so it is sent only when there is one. */
-    private Map<String, String> traktApp(Map<String, String> body) {
+    /** Adds who we are. New Trakt apps get no client secret, so it is sent only when the server's app has one. */
+    private Map<String, String> traktApp(String clientId, Map<String, String> body) {
         var all = new HashMap<>(body);
-        all.put("client_id", traktId);
-        if (!traktSecret.isBlank()) all.put("client_secret", traktSecret);
+        all.put("client_id", clientId);
+        if (clientId.equals(traktId) && !traktSecret.isBlank()) all.put("client_secret", traktSecret);
         return all;
+    }
+
+    private JsonNode traktAuth(String path, Map<String, String> body) {
+        return Http.client(traktAuthUrl, Map.of()).post().uri(path).body(body).retrieve().body(JsonNode.class);
     }
 
     /** SIMKL's sign-in ("AUTH V2") takes forms, not JSON. */
@@ -139,10 +145,10 @@ class TrackerBridge {
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(JsonNode.class);
     }
 
-    /** While the user connects SIMKL, 401 is about the app: a mistyped client id, or an app type that needs a secret. */
-    private JsonNode simklSignIn(String clientId, String path, Map<String, String> fields) {
+    /** While the user connects, 401 is about the app: a mistyped client id, or an app type that needs a secret. */
+    private static JsonNode signIn(Supplier<JsonNode> request) {
         try {
-            return simklAuth(clientId, path, fields);
+            return request.get();
         } catch (HttpClientErrorException.Unauthorized e) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "TRACKER_APP_REJECTED");
         }
@@ -163,7 +169,7 @@ class TrackerBridge {
     }
 
     /** Runs under the connection's claim, so two runs never use up the same refresh token. */
-    private String token(UUID user, Connection c, JsonNode creds, String simklApp) {
+    private String token(UUID user, Connection c, JsonNode creds, String app) {
         String refresh = text(creds, "refreshToken");
         // Signed in before refresh tokens were stored: works until the tracker refuses it.
         if (refresh == null || creds.path("expiresAt").asLong(0) - Instant.now().getEpochSecond() > REFRESH_BEFORE_SECONDS) {
@@ -172,9 +178,9 @@ class TrackerBridge {
         JsonNode r;
         try {
             r = c.type().equals("SIMKL")
-                    ? simklAuth(simklApp, "/oauth2/token", Map.of("grant_type", "refresh_token", "refresh_token", refresh))
-                    : Http.client(traktAuthUrl, Map.of()).post().uri("/oauth/token").body(traktApp(Map.of("refresh_token", refresh,
-                            "redirect_uri", "urn:ietf:wg:oauth:2.0:oob", "grant_type", "refresh_token"))).retrieve().body(JsonNode.class);
+                    ? simklAuth(app, "/oauth2/token", Map.of("grant_type", "refresh_token", "refresh_token", refresh))
+                    : traktAuth("/oauth/token", traktApp(app, Map.of("refresh_token", refresh,
+                            "redirect_uri", "urn:ietf:wg:oauth:2.0:oob", "grant_type", "refresh_token")));
         } catch (HttpClientErrorException.BadRequest e) {
             throw signInAgain();
         }
@@ -190,13 +196,13 @@ class TrackerBridge {
     }
 
     SyncReport sync(UUID user, Connection c, JsonNode creds) {
-        String simklApp = firstNonBlank(text(creds, "clientId"), simklId);
+        String app = firstNonBlank(text(creds, "clientId"), c.type().equals("TRAKT") ? traktId : simklId);
         // The server's app is gone since this user connected.
-        if (c.type().equals("SIMKL") && simklApp.isBlank()) throw signInAgain();
-        String token = token(user, c, creds, simklApp);
+        if (app.isBlank()) throw signInAgain();
+        String token = token(user, c, creds, app);
         RestClient http = Http.patient(c.type().equals("TRAKT")
-                ? Http.client(traktUrl, Map.of("Authorization", "Bearer " + token, "trakt-api-version", "2", "trakt-api-key", traktId))
-                : Http.client(simklUrl, Map.of("Authorization", "Bearer " + token, "simkl-api-key", simklApp, "User-Agent", "scrosync/1.0")));
+                ? Http.client(traktUrl, Map.of("Authorization", "Bearer " + token, "trakt-api-version", "2", "trakt-api-key", app))
+                : Http.client(simklUrl, Map.of("Authorization", "Bearer " + token, "simkl-api-key", app, "User-Agent", "scrosync/1.0")));
         Map<String, OffsetDateTime> importedLatest = new HashMap<>();
         Map<String, Double> pulledProgress = new HashMap<>();
         List<Scrobble> imports = new ArrayList<>();
@@ -205,7 +211,7 @@ class TrackerBridge {
         if (c.imports()) {
             cursor = c.type().equals("TRAKT")
                     ? traktPull(http, c, user, imports, importedLatest, pulledProgress, skipped)
-                    : simklPull(http, c, simklApp, user, imports, importedLatest, pulledProgress, skipped);
+                    : simklPull(http, c, app, user, imports, importedLatest, pulledProgress, skipped);
         }
         int imported = apply(user, c, imports);
         connections.recordWatched(c.id(), importedLatest);
@@ -217,12 +223,12 @@ class TrackerBridge {
             Map<String, Push> known = connections.pushes(c.id());
             List<CompletedKey> fresh = connections.completedKeys(user).stream()
                     .filter(k -> k.lastWatchedAt() != null && isNewPlay(known.get(k.canonicalKey()), k)).toList();
-            exported = history(http, c, simklApp, fresh, skipped);
+            exported = history(http, c, app, fresh, skipped);
             for (var p : connections.inProgressEpisodes(user)) {
                 if (!isNewProgress(known.get(p.canonicalKey()), p)) continue;
                 Double pulled = pulledProgress.get(p.canonicalKey());
                 if (pulled == null || Math.abs(pulled - p.progressPct()) >= 2.0) {
-                    if (pause(http, c, simklApp, p)) exported++;
+                    if (pause(http, c, app, p)) exported++;
                     else skipped[0]++;
                 }
                 connections.recordPush(c.id(), p.canonicalKey(), "PROGRESS", p.lastWatchedAt());

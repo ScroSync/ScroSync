@@ -138,8 +138,8 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'Can I bring my history from Trakt or Letterboxd?',
     a: (
       <>
-        Yes. Import the files you export from Trakt, Letterboxd, IMDb or MyDramaList. Trakt can also stay connected and sync
-        both ways. <TextLink href={`${DOCS_URL}/guide/import-history`}>How to import your history</TextLink>
+        Yes. Export your data on Trakt and import that one ZIP file: history, ratings and watchlist come over. Files from
+        Letterboxd, IMDb and MyDramaList work too. Trakt can also stay connected and sync both ways. <TextLink href={`${DOCS_URL}/guide/import-history`}>How to import your history</TextLink>
       </>
     ),
   },
@@ -164,11 +164,12 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     a: 'No. Titles come from Wikidata, TVmaze and Wikipedia. You can add your own free TMDB token in Settings for movie posters, trending titles and better matching.',
   },
   {
-    q: 'Do I need an API key for SIMKL?',
+    q: 'Do I need an API key for Trakt or SIMKL?',
     a: (
       <>
-        Yes, a free client ID from your own SIMKL account. You make it once and paste it when you connect. Trakt, Plex and
-        Stremio need none. <TextLink href={`${DOCS_URL}/guide/trackers#connect-simkl`}>How to connect a tracker</TextLink>
+        To sync with them, yes: a free client ID from your own account there. You make it once and paste it when you connect.
+        Trakt also asks for a GitHub account. Importing a Trakt export needs none, and neither do Plex and Stremio.{' '}
+        <TextLink href={`${DOCS_URL}/guide/trackers`}>How to connect a tracker</TextLink>
       </>
     ),
   },

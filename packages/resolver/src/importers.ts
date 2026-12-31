@@ -13,6 +13,7 @@ import {
   type Precision,
   type WatchEvent,
 } from '@scrosync/core';
+import { strFromU8, unzipSync } from 'fflate';
 import { parseCsv } from './csv';
 import { wantedPlays, ingest } from './ingest';
 import type { Resolver } from './resolver';
@@ -97,9 +98,20 @@ export function parseTrakt(json: unknown): ImportRow[] {
     } else if (watched) rows.push({ ...base, kind: 'play', at: watched, precision: 'exact' });
     // ScroSync has no season ratings, and a season's rating says little about its show.
     if (e.rating != null && iso(e.rated_at) && e.type !== 'season') rows.push({ ...base, kind: 'rating', at: iso(e.rated_at)!, precision: 'exact', rating: Math.round(e.rating) });
-    if (iso(e.listed_at) && !watched && e.rating == null) rows.push({ ...base, kind: 'watchlist', at: iso(e.listed_at)!, precision: 'exact' });
+    // ScroSync's watchlist holds titles only.
+    if (iso(e.listed_at) && !watched && e.rating == null && !episode) rows.push({ ...base, kind: 'watchlist', at: iso(e.listed_at)!, precision: 'exact' });
   }
   return rows;
+}
+
+/** The history has every play, so watched-movies.json and watched-shows.json add nothing. */
+const TRAKT_FILES = /(^|\/)(watched-history(-\d+)?|ratings-(movies|shows|episodes)|lists-watchlist)\.json$/;
+
+/** The ZIP from Trakt's Settings, Data page. A long history comes in numbered parts. */
+export function parseTraktZip(zip: Uint8Array): ImportRow[] {
+  const files = Object.values(unzipSync(zip, { filter: (f) => TRAKT_FILES.test(f.name) }));
+  if (!files.length) throw new Error('unrecognised ZIP: expected the export from Trakt. Unpack other ZIP files first');
+  return files.flatMap((f) => parseTrakt(JSON.parse(strFromU8(f))));
 }
 
 /** Letterboxd export CSVs: diary.csv, watched.csv, ratings.csv, watchlist.csv (told apart by file name). Movies only. */

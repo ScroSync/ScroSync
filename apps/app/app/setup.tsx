@@ -43,7 +43,7 @@ function Option({ icon, title, tag, body, selected, onSelect }: {
 }
 
 const IMPORTS: [string, string][] = [
-  ['Trakt', 'JSON export'],
+  ['Trakt', 'ZIP or JSON export'],
   ['Letterboxd', 'CSV export'],
   ['IMDb', 'Ratings or watchlist CSV'],
   ['MyDramaList', 'CSV list export'],

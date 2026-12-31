@@ -73,8 +73,8 @@ On the App Store, send both products for review together with the first version 
 > Terms: https://scrosync.com/terms
 > Privacy: https://scrosync.com/privacy
 
-Keep the names of streaming services, trackers and the other store out of the name, subtitle and keywords. The sentence
-about Trakt must stay: the [Trakt API policy](https://developer.trakt.tv/docs/api-use-policy) asks for it.
+Name no streaming service, tracker or other store in the texts or the screenshots. Only the sentence about Trakt must
+stay: the [Trakt API policy](https://developer.trakt.tv/docs/api-use-policy) asks for it.
 
 **Screenshots:** use made-up titles and your own artwork. Google refuses real movie and TV posters in a listing.
 
