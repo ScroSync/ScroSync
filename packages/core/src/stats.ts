@@ -1,5 +1,5 @@
 import type { WatchEvent } from './schemas';
-import { localDateBucket } from './ids';
+import { localDateBucket, showKeyOf } from './ids';
 
 export interface Stats {
   plays: number;
@@ -8,6 +8,8 @@ export interface Stats {
   minutes: number;
   byProvider: Record<string, { plays: number; minutes: number }>;
   byGenre: Record<string, number>;
+  /** Movies and shows by canonical key, episodes counted for their show. */
+  byTitle: Record<string, { plays: number; minutes: number }>;
   currentDailyStreak: number;
   longestDailyStreak: number;
   currentWeeklyStreak: number;
@@ -51,7 +53,7 @@ function streaks(units: number[], current: number): { current: number; longest: 
 }
 
 export function computeStats(events: WatchEvent[], opts: StatsOptions): Stats {
-  const s: Stats = { plays: 0, movies: 0, episodes: 0, minutes: 0, byProvider: {}, byGenre: {}, currentDailyStreak: 0, longestDailyStreak: 0, currentWeeklyStreak: 0, longestWeeklyStreak: 0, heatmap: {} };
+  const s: Stats = { plays: 0, movies: 0, episodes: 0, minutes: 0, byProvider: {}, byGenre: {}, byTitle: {}, currentDailyStreak: 0, longestDailyStreak: 0, currentWeeklyStreak: 0, longestWeeklyStreak: 0, heatmap: {} };
   const days: number[] = [];
   for (const e of events) {
     if (e.deleted || e.status !== 'completed') continue;
@@ -71,6 +73,11 @@ export function computeStats(events: WatchEvent[], opts: StatsOptions): Stats {
     const p = (s.byProvider[provider] ??= { plays: 0, minutes: 0 });
     p.plays++;
     p.minutes += minutes;
+    if (e.canonicalKey) {
+      const t = (s.byTitle[showKeyOf(e.canonicalKey) ?? e.canonicalKey] ??= { plays: 0, minutes: 0 });
+      t.plays++;
+      t.minutes += minutes;
+    }
     for (const g of detail?.genres ?? []) s.byGenre[g] = (s.byGenre[g] ?? 0) + 1;
     s.heatmap[day] = (s.heatmap[day] ?? 0) + 1;
     days.push(dayNum(day));

@@ -5,6 +5,8 @@ For ScroSync Hosted on the App Store and Google Play. A build from the stores us
 
 ## Before every upload
 
+0. Once, for the widgets: in the Apple developer account, add the App Group `group.dev.scrosync.app` to the app's identifier,
+   and make the identifier `dev.scrosync.app.ExpoWidgetsTarget` with the same group. Xcode does both when it signs automatically.
 1. In `app.json`, raise `ios.buildNumber` and `android.versionCode` (both start at 1), and `version` for a new release.
 2. Leave `EXPO_PUBLIC_GITHUB_SPONSORS_URL` unset. Neither store allows a link to another way to pay.
 3. Build:
@@ -61,6 +63,7 @@ On the App Store, send both products for review together with the first version 
 > - Connect the streaming services you use, or import your history from another tracker.
 > - Link your own media server and the trackers you already use.
 > - See what comes next, what airs this week and your stats for the year.
+> - Get a notification when an episode comes out, and check it off from a home screen widget.
 > - Choose what the server can read. In Strict E2EE mode your library is encrypted on your phone.
 > - Export or delete everything at any time.
 >
@@ -105,6 +108,9 @@ A lifetime account hides the plans, and an account older than 7 days asks for pa
 >
 > Background mode: used only to exchange changes with the user's ScroSync server. Streaming services are never opened in
 > the background.
+>
+> Notifications: planned on the phone from the user's own library, after the user switches them on in Settings. There is no
+> remote notification server.
 >
 > Local network and http: users who run their own ScroSync server at home can enter its address under Advanced on the
 > sign-in screen. The app refuses http addresses outside a private network.

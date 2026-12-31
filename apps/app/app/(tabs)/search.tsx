@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { z } from 'zod';
 import { showKeyOf } from '@scrosync/core';
 import { Avatar, Badge, Button, Card, Divider, Empty, Field, Icon, Poster, Screen, Section, Segmented, Txt, useTheme, useToast } from '@/components/ui';
+import { PosterRow } from '@/components/title/PosterRow';
 import { errorText } from '@/lib/errors';
 import { idsOf, libraryEntries } from '@/lib/media';
 import { searchPeople, searchTitles, trending as fetchTrending } from '@/storage/metadata';
@@ -246,14 +247,7 @@ export default function Search() {
           ) : null}
           <Section title="Your watchlist" action={entries.length > 0 ? 'All' : undefined} onAction={entries.length > 0 ? () => router.push('/library') : undefined} />
           {entries.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-3 px-5">
-              {entries.map((e) => (
-                <Pressable key={e.key} onPress={() => router.push({ pathname: '/item/[key]', params: { key: e.key } })} accessibilityRole="button" accessibilityLabel={e.title} className="w-[108px] gap-2 active:opacity-80">
-                  <Poster size={108} path={e.posterPath} />
-                  <Txt variant="sub" weight={700} numberOfLines={1}>{e.title}</Txt>
-                </Pressable>
-              ))}
-            </ScrollView>
+            <PosterRow titles={entries} />
           ) : (
             <Txt variant="sub" tone="muted">Shows and movies you add to your watchlist appear here.</Txt>
           )}
@@ -263,17 +257,7 @@ export default function Search() {
                 <Txt variant="section" accessibilityRole="header">Trending this week</Txt>
                 <Txt variant="sub" tone="muted">via TMDB</Txt>
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerClassName="gap-3 px-5">
-                {trending.map((r) => {
-                  const key = keyOf(r);
-                  return (
-                    <Pressable key={key} onPress={() => router.push({ pathname: '/item/[key]', params: { key } })} accessibilityRole="button" accessibilityLabel={r.title ?? r.name ?? key} className="w-[108px] gap-2 active:opacity-80">
-                      <Poster size={108} path={r.poster_path} />
-                      <Txt variant="sub" weight={700} numberOfLines={1}>{r.title ?? r.name}</Txt>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              <PosterRow titles={trending.map((r) => ({ key: keyOf(r), title: r.title ?? r.name ?? null, posterPath: r.poster_path }))} />
             </>
           ) : null}
         </>

@@ -90,6 +90,29 @@
       ["expo-secure-store", { "faceIDPermission": false }],
       "expo-background-task",
       "expo-sharing",
+      ["expo-notifications", { "enableRemoteNotifications": false, "color": "#F5B841", "icon": "./assets/images/notification-icon.png" }],
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "UpNext",
+              "displayName": "Up next",
+              "description": "The next episode of two shows, with a button to check it off.",
+              "ios": { "supportedFamilies": ["systemMedium"], "contentMarginsDisabled": true },
+              "android": { "targetCellWidth": 4, "targetCellHeight": 2, "minWidth": 250, "minHeight": 110 }
+            },
+            {
+              "name": "OneShow",
+              "displayName": "Next episode",
+              "description": "The show you watched last, with a button to check off its next episode.",
+              "ios": { "supportedFamilies": ["systemSmall"], "contentMarginsDisabled": true },
+              "android": { "targetCellWidth": 2, "targetCellHeight": 2, "minWidth": 110, "minHeight": 110 }
+            }
+          ]
+        }
+      ],
       [
         "expo-build-properties",
         {

@@ -5,10 +5,13 @@ import { parseCanonicalKey, showProgress, type EpisodeMeta } from '@scrosync/cor
 import { Badge, Button, Card, Chip, Chips, Divider, Field, Icon, type IconName, ListRow, Loading, PosterHero, Progress, Rating, Row, Screen, Section, Sheet, StateIcon, Still, Txt, useTheme, useToast } from '@/components/ui';
 import { EpisodeSheet } from '@/components/title/EpisodeSheet';
 import { openInLabel, useOpenIn } from '@/components/title/OpenInButton';
+import { Scores, WhereToWatch } from '@/components/title/Offers';
+import { PosterRow } from '@/components/title/PosterRow';
+import { useWatched, type Mark } from '@/components/title/Watched';
 import { Facts, PeopleRow, money, useTitleDetails } from '@/components/title/details';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/errors';
-import { STATUS_LABEL, dayOf, idsOf, libraryEntries, shareTitle, stremioUrl, titleOf } from '@/lib/media';
+import { STATUS_LABEL, dayOf, idsOf, minutesText, libraryEntries, shareTitle, stremioUrl, titleOf } from '@/lib/media';
 import { refreshMetadata } from '@/storage/metadata';
 import { today, useLibrary, useServices } from '@/storage/ServicesProvider';
 
@@ -32,6 +35,7 @@ export default function Item() {
   const [allEpisodes, setAllEpisodes] = useState(false);
   const { width } = useWindowDimensions();
   const toast = useToast();
+  const { mark } = useWatched();
   const parsed = parseCanonicalKey(key);
 
   // Refresh on open: titles from search have no metadata yet, others pick up new episodes and names. Fetched on device.
@@ -59,21 +63,15 @@ export default function Item() {
   const seasons = isShow && meta ? [...new Set(meta.episodes.map((e) => e.season))].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b)) : [];
   const aired = (e: EpisodeMeta) => e.airDate != null && e.airDate <= today();
   const epKey = (e: EpisodeMeta) => `${key}:s${e.season}:e${e.episode}`;
+  const markOf = (e: EpisodeMeta): Mark => ({ ids: { ...ids, mediaType: 'episode', season: e.season, episode: e.episode }, released: e.airDate });
   const toggleEpisode = (e: EpisodeMeta) => {
     const k = epKey(e);
     if (episodeStates.has(`${e.season}:${e.episode}`)) {
       void s.library.markUnwatched(k);
       toast({ message: 'Marked unwatched' });
     } else {
-      const undo = s.library.markWatchedWithUndo({ ...ids, mediaType: 'episode', season: e.season, episode: e.episode });
-      toast({
-        message: `Marked S${e.season} · E${e.episode} watched`,
-        action: { label: 'Undo', onPress: () => void undo.then((run) => run()) },
-      });
+      mark([markOf(e)], `S${e.season} · E${e.episode} watched`);
     }
-  };
-  const markSeason = async (season: number) => {
-    for (const e of meta!.episodes) if (e.season === season && aired(e) && !episodeStates.has(`${e.season}:${e.episode}`)) await s.library.markWatched({ ...ids, mediaType: 'episode', season: e.season, episode: e.episode });
   };
   const inList = new Set(data.items.filter((i) => i.canonicalKey === key).map((i) => i.listId));
   const manualLists = data.lists.filter((l) => !l.isSmart);
@@ -88,7 +86,7 @@ export default function Item() {
   ];
   // A show the user never set a status for has one through its episodes.
   const own = data.states.filter((x) => x.canonicalKey === key || x.canonicalKey.startsWith(`${key}:s`));
-  const status = STATUS_LABEL[libraryEntries({ ...data, states: own }, today())[0]?.status ?? state?.status ?? ''];
+  const status = state?.hiddenFromProgress ? 'On hold' : STATUS_LABEL[libraryEntries({ ...data, states: own }, today())[0]?.status ?? state?.status ?? ''];
   const service = serviceOf(key);
 
   // Primary watch action: a movie marks itself watched; a show marks its next aired, unwatched episode (specials skipped).
@@ -99,15 +97,15 @@ export default function Item() {
     { icon: 'bookmark', label: onWatchlist ? 'On watchlist' : 'Watchlist', selected: onWatchlist, onPress: () => void s.library.setStatus(ids, onWatchlist ? null : 'plan_to_watch') },
     { icon: 'list-video', label: 'Add to list', onPress: () => setListSheet(true) },
     ...(isShow
-      ? [{ icon: 'ban' as IconName, label: state?.status === 'dropped' ? 'Resume' : 'Drop', onPress: () => void s.library.setStatus(ids, state?.status === 'dropped' ? null : 'dropped') }]
-      : state?.playCount
-        ? [{ icon: 'rotate-ccw' as IconName, label: 'Unwatch', onPress: () => void s.library.markUnwatched(key) }]
-        : []),
-    ...(isShow
-      ? [{ icon: 'eye-off' as IconName, label: state?.hiddenFromProgress ? 'Show in Up Next' : 'Hide', onPress: () => void s.library.update(key, { hiddenFromProgress: !state?.hiddenFromProgress }) }]
-      : ids.imdbId
-        ? [{ icon: 'external-link' as IconName, label: 'Stremio', onPress: () => void Linking.openURL(stremioUrl(ids.imdbId!, parsed.season, parsed.episode)) }]
-        : []),
+      ? [
+          { icon: 'pin' as IconName, label: state?.pinned ? 'Pinned' : 'Pin', selected: !!state?.pinned, onPress: () => void s.library.update(key, { pinned: !state?.pinned }) },
+          { icon: 'circle-pause' as IconName, label: 'On hold', selected: !!state?.hiddenFromProgress, onPress: () => void s.library.update(key, { hiddenFromProgress: !state?.hiddenFromProgress }) },
+          { icon: 'ban' as IconName, label: state?.status === 'dropped' ? 'Resume' : 'Drop', onPress: () => void s.library.setStatus(ids, state?.status === 'dropped' ? null : 'dropped') },
+        ]
+      : [
+          ...(state?.playCount ? [{ icon: 'rotate-ccw' as IconName, label: 'Unwatch', onPress: () => void s.library.markUnwatched(key) }] : []),
+          ...(ids.imdbId ? [{ icon: 'external-link' as IconName, label: 'Stremio', onPress: () => void Linking.openURL(stremioUrl(ids.imdbId!, parsed.season, parsed.episode)) }] : []),
+        ]),
   ];
 
   const activeSeason =
@@ -115,12 +113,15 @@ export default function Item() {
       ? null
       : seasonSel != null && seasons.includes(seasonSel)
         ? seasonSel
-        : (seasons.find((sn) => meta!.episodes.some((e) => e.season === sn && aired(e) && !episodeStates.has(`${e.season}:${e.episode}`))) ?? seasons[0] ?? null);
+        : (seasons.find((sn) => meta!.episodes.some((e) => e.season === sn && aired(e) && !episodeStates.has(`${e.season}:${e.episode}`))) ?? seasons.findLast((sn) => sn > 0 && meta!.episodes.some((e) => e.season === sn && aired(e))) ?? seasons[0] ?? null);
 
   const seasonEpisodes = meta?.episodes.filter((e) => e.season === activeSeason) ?? [];
   const isDone = (e: EpisodeMeta) => episodeStates.has(`${e.season}:${e.episode}`);
   const airedInSeason = seasonEpisodes.filter(aired);
-  const watchedInSeason = airedInSeason.filter(isDone).length;
+  const toWatch = airedInSeason.filter((e) => !isDone(e));
+  const watchedInSeason = airedInSeason.length - toWatch.length;
+  const minutesLeft = toWatch.reduce((sum, e) => sum + (e.runtime ?? meta?.runtimeMins ?? 0), 0);
+  const hidden = (e: EpisodeMeta) => !!data.hideSpoilers && !isDone(e);
   const listed = allEpisodes ? seasonEpisodes : seasonEpisodes.filter((e) => !isDone(e)).slice(0, 3);
   const tileSize = Math.min(52, Math.floor((Math.min(width, 900) - 40 - 6 * 6) / 7));
 
@@ -128,7 +129,6 @@ export default function Item() {
     ['Progress', progress?.aired ? `${progress.watched} of ${progress.aired} aired · ${progress.pct}%` : null],
     ['Plays', state?.playCount ? String(state.playCount) : null],
     ['Last watched', state?.lastWatchedAt ? dayOf(state.lastWatchedAt) : null],
-    ['Rating', details?.rating ? `${details.rating}/10${details.vote_count ? ` · ${details.vote_count.toLocaleString()} votes` : ''}` : null],
     ['Rated', details?.certification],
     ['Status', details?.status],
     ['Episodes', isShow && details?.episodes ? `${details.episodes} in ${details.seasons ?? 1} season${(details.seasons ?? 1) > 1 ? 's' : ''}` : null],
@@ -167,7 +167,7 @@ export default function Item() {
       {!isShow || nextEp || service ? (
         <View className="mt-2 flex-row gap-2">
           {!isShow ? (
-            <Button icon="check" label={state?.playCount ? 'Watched again' : 'Mark watched'} className="flex-1" onPress={() => void s.library.markWatched(ids)} />
+            <Button icon="check" label={state?.playCount ? 'Watched again' : 'Mark watched'} className="flex-1" onPress={() => mark([{ ids, released: meta?.releaseDate?.length === 10 ? meta.releaseDate : null }], `${title} watched`)} />
           ) : nextEp ? (
             <Button icon="check" label={`Mark S${nextEp.season} · E${nextEp.episode} watched`} className="flex-1" onPress={() => toggleEpisode(nextEp)} />
           ) : null}
@@ -193,26 +193,26 @@ export default function Item() {
             accessibilityLabel={a.label}
             accessibilityState={{ selected: a.selected }}
             aria-pressed={a.selected}
-            className="min-w-0 flex-1 items-center gap-1.5 px-0.5 py-1.5 active:opacity-70"
+            className="min-w-0 flex-1 items-center gap-1.5 py-1.5 active:opacity-70"
           >
-            {a.icon === 'bookmark' ? <StateIcon name="bookmark" on={onWatchlist} color={t.text} /> : <Icon name={a.icon} size={22} color={t.text} />}
+            {a.icon === 'bookmark' ? <StateIcon name="bookmark" on={onWatchlist} color={t.text} /> : <Icon name={a.icon} size={22} color={a.selected ? t.link : t.text} fill={a.selected && a.icon === 'pin'} />}
             <Txt variant="sub" tone="muted" weight={600} numberOfLines={2} center className="text-[12px] leading-4">{a.label}</Txt>
           </Pressable>
         ))}
       </View>
 
+      {details ? <WhereToWatch offers={details.offers} /> : null}
+
       {activeSeason != null ? (
         <>
-          <View className="flex-row items-center gap-3">
-            <View className="-ml-5 min-w-0 flex-1 overflow-hidden pl-5">
-              <Chips active={seasons.indexOf(activeSeason)}>
-                {seasons.map((sn) => (
-                  <Chip key={sn} label={sn === 0 ? 'Specials' : `Season ${sn}`} active={sn === activeSeason} onPress={() => setSeasonSel(sn)} />
-                ))}
-              </Chips>
-            </View>
-            <Txt tone="muted" weight={600} className="text-[14px]">{watchedInSeason} of {airedInSeason.length} aired</Txt>
-          </View>
+          <Chips active={seasons.indexOf(activeSeason)}>
+            {seasons.map((sn) => (
+              <Chip key={sn} label={sn === 0 ? 'Specials' : `Season ${sn}`} active={sn === activeSeason} onPress={() => setSeasonSel(sn)} />
+            ))}
+          </Chips>
+          <Txt tone="muted" weight={600} className="text-[14px]">
+            {[`${watchedInSeason} of ${airedInSeason.length} aired`, minutesLeft ? `${minutesText(minutesLeft)} left` : null].filter(Boolean).join(' · ')}
+          </Txt>
           <View className="flex-row flex-wrap gap-1.5">
             {seasonEpisodes.map((e) => {
               const done = isDone(e);
@@ -222,7 +222,7 @@ export default function Item() {
                   key={e.episode}
                   onPress={() => setSheet({ season: e.season, episode: e.episode })}
                   accessibilityRole="button"
-                  accessibilityLabel={[`Episode ${e.episode}`, e.name, done ? 'watched' : next ? 'next' : aired(e) ? 'not watched' : 'not aired yet'].filter(Boolean).join(', ')}
+                  accessibilityLabel={[`Episode ${e.episode}`, hidden(e) ? null : e.name, done ? 'watched' : next ? 'next' : aired(e) ? 'not watched' : 'not aired yet'].filter(Boolean).join(', ')}
                   style={{ width: tileSize, height: tileSize }}
                   className={cn(
                     'items-center justify-center rounded-[13px] active:opacity-80',
@@ -248,7 +248,7 @@ export default function Item() {
                   className="min-w-0 flex-1 flex-row items-center gap-3.5 active:opacity-80"
                 >
                   <View>
-                    <Still path={e.stillPath} width={116} />
+                    <Still path={e.stillPath} width={116} blur={hidden(e)} />
                     {pct ? (
                       <View className="absolute bottom-2 left-2 right-2">
                         <Progress pct={pct} onArt />
@@ -256,7 +256,7 @@ export default function Item() {
                     ) : null}
                   </View>
                   <View className="min-w-0 flex-1 gap-1">
-                    <Txt variant="headline" numberOfLines={2}>{e.episode}. {e.name ?? 'Episode'}</Txt>
+                    <Txt variant="headline" numberOfLines={2}>{hidden(e) ? `Episode ${e.episode}` : `${e.episode}. ${e.name ?? 'Episode'}`}</Txt>
                     {sub ? <Txt variant="sub" tone={pct ? 'link' : 'muted'} weight={600}>{sub}</Txt> : null}
                   </View>
                 </Pressable>
@@ -280,7 +280,7 @@ export default function Item() {
             {allEpisodes || listed.length < seasonEpisodes.length ? (
               <Button size="sm" kind="secondary" label={allEpisodes ? 'Show fewer' : `All ${seasonEpisodes.length} episodes`} onPress={() => setAllEpisodes(!allEpisodes)} />
             ) : null}
-            {watchedInSeason < airedInSeason.length ? <Button size="sm" kind="secondary" icon="check" label="Mark season watched" onPress={() => void markSeason(activeSeason)} /> : null}
+            {watchedInSeason < airedInSeason.length ? <Button size="sm" kind="secondary" icon="check" label="Mark season watched" onPress={() => mark(toWatch.map(markOf), `Season ${activeSeason} watched`)} /> : null}
           </Row>
         </>
       ) : null}
@@ -299,6 +299,26 @@ export default function Item() {
         <>
           <Section title="Cast & crew" />
           <PeopleRow people={[...details.crew, ...details.cast]} from={title} />
+        </>
+      ) : null}
+
+      {parsed.season == null ? (
+        <>
+          <Section title="Scores" />
+          <Scores details={details} title={title} imdbId={ids.imdbId} />
+        </>
+      ) : null}
+
+      {details?.collection && details.collection.titles.length > 0 ? (
+        <>
+          <Section title={details.collection.name ?? 'Collection'} />
+          <PosterRow titles={details.collection.titles} />
+        </>
+      ) : null}
+      {details && details.similar.length > 0 ? (
+        <>
+          <Section title={isShow ? 'Similar shows' : 'Similar movies'} />
+          <PosterRow titles={details.similar} />
         </>
       ) : null}
 

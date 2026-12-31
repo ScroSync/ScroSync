@@ -2,6 +2,7 @@ import type { Account, SocialProof } from '@scrosync/core';
 import { transport } from '@/bridge/transport';
 import { confirm } from '@/lib/media';
 import { clearImageCache } from './compliance';
+import { clearDevice } from './device';
 import { clearApiKeys } from './metadataKeys';
 import { secrets } from './secrets';
 import { clearSyncedSecrets } from './secretsSync';
@@ -75,4 +76,5 @@ async function emptyDevice(s: Services): Promise<void> {
   await s.setMasterKey(null);
   await s.store.clear();
   await clearImageCache();
+  await clearDevice().catch(() => undefined);
 }

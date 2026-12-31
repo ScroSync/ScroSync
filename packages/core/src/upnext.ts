@@ -62,11 +62,12 @@ export interface UpNextEntry {
   next: EpisodeMeta;
   progress: ShowProgress;
   lastWatchedAt: string;
+  pinned: boolean;
 }
 
 /**
  * Up Next across the library. A show qualifies once any of its episodes is completed, unless its show-level
- * state is hidden_from_progress or dropped. Most recently watched first.
+ * state is hidden_from_progress or dropped. Pinned shows first, then most recently watched.
  */
 export function upNext(states: MediaState[], metadataByShowKey: Map<string, Metadata>, opts: ProgressOptions): UpNextEntry[] {
   const byShow = new Map<string, { watched: Set<string>; lastWatchedAt: string }>();
@@ -94,9 +95,9 @@ export function upNext(states: MediaState[], metadataByShowKey: Map<string, Meta
     if (!meta) continue;
     const progress = showProgress(meta.episodes, watched, opts);
     if (!progress.next) continue;
-    out.push({ showKey, title: meta.title ?? showKey, posterPath: meta.posterPath, imdbId: meta.imdbId, next: progress.next, progress, lastWatchedAt });
+    out.push({ showKey, title: meta.title ?? showKey, posterPath: meta.posterPath, imdbId: meta.imdbId, next: progress.next, progress, lastWatchedAt, pinned: !!show?.pinned });
   }
-  return out.sort((a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt));
+  return out.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastWatchedAt.localeCompare(a.lastWatchedAt));
 }
 
 /** Deep links for an Up Next episode. */

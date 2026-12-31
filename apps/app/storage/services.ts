@@ -21,6 +21,7 @@ import { METADATA_MAX_AGE_MS } from './compliance';
 import { HOSTED_SERVER } from '@/lib/links';
 import { MetadataUnavailableError } from '@/lib/metadataRetry';
 import { refreshMetadata } from './metadata';
+import { TMDB_TOKEN } from './metadataKeys';
 import { secrets } from './secrets';
 
 // noble's randomBytes needs crypto.getRandomValues, which Hermes does not provide by itself.
@@ -205,7 +206,15 @@ async function waitingTitles(s: Services, version: string | null): Promise<Recor
   return saved?.version === version ? Object.fromEntries(Object.entries(saved.until).filter(([, until]) => until > Date.now())) : {};
 }
 
-/** Fetches metadata on-device for library titles that lack it or are older than 24h: missing ones first, then the oldest copies. */
+/** Little changes after a show has ended or a film has been out for three months. With a TMDB token, only a copy from TMDB counts. */
+const settled = (m: Metadata, hasToken: boolean) =>
+  (m.mediaType === 'tv' ? /^(ended|cancell?ed)$/i.test(m.status ?? '') : Date.now() - Date.parse(m.releaseDate ?? '') > 90 * DAY) &&
+  (!hasToken || !!m.posterPath?.startsWith('/'));
+
+/**
+ * Fetches metadata on-device for library titles that lack it or whose copy is old: missing ones first, then the oldest
+ * copies. A copy lasts a day, or 30 days for a settled title, so that ended shows do not hold back the airing ones.
+ */
 export async function ensureMetadata(s: Services, limit = 25): Promise<void> {
   await s.store.purgeMetadataCache(METADATA_MAX_AGE_MS);
   const wanted = new Set<string>();
@@ -214,11 +223,13 @@ export async function ensureMetadata(s: Services, limit = 25): Promise<void> {
     const key = showKeyOf(st.canonicalKey) ?? st.canonicalKey;
     if (parseCanonicalKey(key)?.scheme === 'tmdb') wanted.add(key);
   }
-  const refreshedAt = new Map((await s.store.allDocs<Metadata>('media_metadata_cache')).map((d) => [d.key, d.data.refreshedAt ?? '']));
-  const at = (key: string) => refreshedAt.get(key) ?? '';
+  const copies = new Map((await s.store.allDocs<Metadata>('media_metadata_cache')).map((d) => [d.key, d.data]));
+  const at = (key: string) => copies.get(key)?.refreshedAt ?? '';
   const version = await s.store.getMeta('metadataKeysVersion');
+  const hasToken = !!(await secrets.get(TMDB_TOKEN));
+  const lasts = (key: string) => (copies.has(key) && settled(copies.get(key)!, hasToken) ? 30 * DAY : DAY);
   const waiting = await waitingTitles(s, version);
-  const due = [...wanted].filter((key) => !waiting[key] && !(Date.now() - Date.parse(at(key)) < DAY)).sort((a, b) => at(a).localeCompare(at(b)));
+  const due = [...wanted].filter((key) => !waiting[key] && !(Date.now() - Date.parse(at(key)) < lasts(key))).sort((a, b) => at(a).localeCompare(at(b)));
   let refused = 0;
   const unsent = await s.store.outboxSize();
   try {

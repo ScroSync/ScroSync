@@ -5,7 +5,7 @@ import { SvgXml } from 'react-native-svg';
 import { ART, type ArtName } from '../art';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './Text';
-import { Card } from './Surfaces';
+import { Card, Divider, ListRow } from './Surfaces';
 import { useTheme } from './theme';
 
 /** Home's problem banner: shown only when the user must act. */
@@ -107,13 +107,39 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   );
 }
 
-type ToastMsg = { message: string; action?: { label: string; onPress: () => void } };
+/** A sheet with one row per choice. The chosen one has a check. */
+export function Choices<T extends string>({ title, items, value, onPick, onClose }: {
+  title: string; items: { value: T; label: string }[]; value: T | null; onPick: (value: T) => void; onClose: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <Sheet visible onClose={onClose}>
+      <Txt variant="headline">{title}</Txt>
+      <Card padded={false} tone="surface2">
+        {items.map((it, i) => (
+          <View key={it.value}>
+            {i > 0 ? <Divider inset={16} /> : null}
+            <ListRow
+              title={it.label}
+              right={it.value === value ? <Icon name="check" size={18} color={t.link} /> : undefined}
+              onPress={() => {
+                onClose();
+                onPick(it.value);
+              }}
+            />
+          </View>
+        ))}
+      </Card>
+    </Sheet>
+  );
+}
+
+type ToastMsg = { message: string; actions?: { label: string; onPress: () => void }[] };
 
 const ToastCtx = createContext<(msg: ToastMsg) => void>(() => undefined);
 
-/** One toast at a time, 4 s, optional action. Mount once, above the screens. */
+/** One toast at a time, 4 s, or 6 s when there are two actions to choose from. Mount once, above the screens. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const t = useTheme();
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -126,7 +152,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToast(msg);
     // accessibilityLiveRegion works on Android and web only.
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(msg.message);
-    timer.current = setTimeout(() => setToast(null), 4000);
+    timer.current = setTimeout(() => setToast(null), (msg.actions?.length ?? 0) > 1 ? 6000 : 4000);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
@@ -139,21 +165,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           className="absolute left-4 right-4"
           style={{ bottom: insets.bottom + 96 }}
         >
-          <View className="flex-row items-center gap-3 rounded-2xl bg-text px-4 py-3">
-            <Txt tone="bg" className="flex-1">{toast.message}</Txt>
-            {toast.action ? (
+          <View className="flex-row items-center gap-3 rounded-2xl border border-border-strong bg-surface-2 px-4 py-3">
+            <Txt className="flex-1">{toast.message}</Txt>
+            {toast.actions?.map((action) => (
               <Pressable
+                key={action.label}
                 accessibilityRole="button"
-                accessibilityLabel={toast.action.label}
+                accessibilityLabel={action.label}
                 hitSlop={8}
                 onPress={() => {
-                  toast.action?.onPress();
                   hide();
+                  action.onPress();
                 }}
               >
-                <Txt weight={800} style={{ color: t.accent }}>{toast.action.label}</Txt>
+                <Txt weight={800} tone="link">{action.label}</Txt>
               </Pressable>
-            ) : null}
+            ))}
           </View>
         </View>
       ) : null}

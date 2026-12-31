@@ -76,6 +76,7 @@ public class SyncService {
                              OffsetDateTime lastWatchedAt,
                              @Min(1) @Max(10) Integer userRating,
                              boolean hiddenFromProgress,
+                             Boolean pinned,
                              OffsetDateTime manualOverrideAt,
                              byte[] encryptedNotes,
                              byte[] encryptedPayload,
@@ -304,10 +305,10 @@ public class SyncService {
     // them can undo a newer edit to another from a second device; move to per-field timestamps if that proves insufficient.
     static final String UPSERT_STATE = """
             INSERT INTO canonical_media_state AS c (user_id, canonical_key, media_type, tmdb_id, imdb_id, tvdb_id, season, episode,
-                status, play_count, max_progress_pct, first_watched_at, last_watched_at, user_rating, hidden_from_progress,
+                status, play_count, max_progress_pct, first_watched_at, last_watched_at, user_rating, hidden_from_progress, pinned,
                 manual_override_at, encrypted_notes, encrypted_payload, deleted, updated_at, sync_rev)
             VALUES (:user, :canonicalKey, :mediaType, :tmdbId, :imdbId, :tvdbId, :season, :episode,
-                :status, :playCount, :maxProgressPct, :firstWatchedAt, :lastWatchedAt, :userRating, :hiddenFromProgress,
+                :status, :playCount, :maxProgressPct, :firstWatchedAt, :lastWatchedAt, :userRating, :hiddenFromProgress, :pinned,
                 :manualOverrideAt, :encryptedNotes, :encryptedPayload, :deleted, :updatedAt, :rev)
             ON CONFLICT (user_id, canonical_key) DO UPDATE SET
                 media_type = COALESCE(EXCLUDED.media_type, c.media_type),
@@ -333,6 +334,7 @@ public class SyncService {
                 manual_override_at = GREATEST(c.manual_override_at, EXCLUDED.manual_override_at),
                 user_rating = CASE WHEN EXCLUDED.updated_at >= c.updated_at THEN EXCLUDED.user_rating ELSE c.user_rating END,
                 hidden_from_progress = CASE WHEN EXCLUDED.updated_at >= c.updated_at THEN EXCLUDED.hidden_from_progress ELSE c.hidden_from_progress END,
+                pinned = CASE WHEN EXCLUDED.updated_at >= c.updated_at THEN COALESCE(EXCLUDED.pinned, c.pinned) ELSE c.pinned END,
                 encrypted_notes = CASE WHEN EXCLUDED.updated_at >= c.updated_at THEN EXCLUDED.encrypted_notes ELSE c.encrypted_notes END,
                 encrypted_payload = CASE WHEN EXCLUDED.updated_at >= c.updated_at THEN EXCLUDED.encrypted_payload ELSE c.encrypted_payload END,
                 deleted = CASE WHEN EXCLUDED.updated_at >= c.updated_at THEN EXCLUDED.deleted ELSE c.deleted END,

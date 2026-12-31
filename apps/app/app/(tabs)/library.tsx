@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
-import { Artwork, Button, Card, Chip, Chips, Divider, Empty, Icon, Loading, Poster, Progress, Screen, Section, Segmented, Ticks, Txt, useTheme } from '@/components/ui';
+import { Artwork, Button, Card, Chip, Chips, Choices, Divider, Empty, Icon, Loading, Poster, Progress, Screen, Section, Segmented, Ticks, Txt, useTheme } from '@/components/ui';
 import { LibraryLists } from '@/components/library/LibraryLists';
 import { LibraryVideos } from '@/components/library/LibraryVideos';
 import { openInLabel, useOpenIn } from '@/components/title/OpenInButton';
-import { STATUS_LABEL, libraryEntries, videosOf, type Entry } from '@/lib/media';
-import { today, useLibrary, useServices } from '@/storage/ServicesProvider';
+import { SORTS, STATUS_LABEL, libraryEntries, videosOf, type Entry } from '@/lib/media';
+import { today, useLibrary, useLive, useServices } from '@/storage/ServicesProvider';
 
 const FILTERS: { label: string; test: (e: Entry) => boolean }[] = [
   { label: 'All', test: () => true },
-  { label: 'Watching', test: (e) => e.status === 'in_progress' },
+  { label: 'Watching', test: (e) => e.status === 'in_progress' && !e.onHold },
   { label: 'Completed', test: (e) => e.status === 'completed' },
   { label: 'Watchlist', test: (e) => e.status === 'plan_to_watch' },
+  { label: 'On hold', test: (e) => e.onHold },
   { label: 'Dropped', test: (e) => e.status === 'dropped' },
   { label: 'Rated', test: (e) => e.rating != null },
 ];
@@ -23,6 +24,13 @@ const KIND_FILTERS: Record<number, (e: Entry) => boolean> = {
   1: (e) => e.kind === 'movie',
 };
 
+/** How the user last looked at the library, kept on this device. */
+interface SavedView {
+  list?: boolean;
+  sort?: string;
+  genre?: string | null;
+}
+
 export default function Library() {
   const s = useServices();
   const data = useLibrary();
@@ -30,20 +38,29 @@ export default function Library() {
   const serviceOf = useOpenIn(data?.events);
   const { width } = useWindowDimensions();
   const [seg, setSeg] = useState(0);
-  const [grid, setGrid] = useState(true);
   const [filter, setFilter] = useState(0);
-  if (!data) return <Loading />;
+  const [choosing, setChoosing] = useState<'sort' | 'genre' | null>(null);
+  const saved = useLive((x) => x.store.getMeta('libraryView'));
+  if (!data || saved === undefined) return <Loading />;
+  const view = JSON.parse(saved ?? '{}') as SavedView;
+  const setView = (patch: SavedView) => void s.store.setMeta('libraryView', JSON.stringify({ ...view, ...patch }));
+  const grid = !view.list;
   const all = libraryEntries(data, today());
   const videos = videosOf(data.events);
   const titles = KIND_FILTERS[seg];
   const ofKind = titles ? all.filter(titles) : [];
-  const entries = ofKind.filter(FILTERS[filter]!.test);
-  // "All" is the front page: the last title watched and a shelf per status. The list view and every other filter show plain entries.
-  const front = grid && filter === 0;
+  const genres = [...new Set(ofKind.flatMap((e) => e.genres ?? []))].sort();
+  // A choice made for shows can be missing among movies.
+  const genre = view.genre && genres.includes(view.genre) ? view.genre : null;
+  const sorts = Object.keys(SORTS).filter((x) => seg === 0 || x !== 'Episodes left');
+  const sort = view.sort && sorts.includes(view.sort) ? view.sort : sorts[0]!;
+  const entries = ofKind.filter((e) => FILTERS[filter]!.test(e) && (!genre || e.genres?.includes(genre))).sort(SORTS[sort]);
+  // "All" is the front page: the last title watched and a shelf per status. The list view and every other choice show plain entries.
+  const front = grid && filter === 0 && sort === sorts[0] && !genre;
   const last = ofKind.find((e) => e.playCount > 0 || e.status === 'in_progress');
   const service = last ? serviceOf(last.key) : null;
   const meta = (e: Entry) =>
-    [e.kind === 'movie' ? 'Movie' : 'Show', STATUS_LABEL[e.status ?? ''], e.kind === 'movie' && e.playCount > 1 ? `${e.playCount} plays` : null, e.kind === 'show' && e.playCount ? `${e.playCount} episodes` : null, e.rating ? `★ ${e.rating}` : null]
+    [e.kind === 'movie' ? 'Movie' : 'Show', e.onHold ? 'On hold' : STATUS_LABEL[e.status ?? ''], e.kind === 'movie' && e.playCount > 1 ? `${e.playCount} plays` : null, e.kind === 'show' && e.playCount ? `${e.playCount} episodes` : null, e.rating ? `★ ${e.rating}` : null]
       .filter(Boolean)
       .join(' · ');
   const open = (e: Entry) => router.push({ pathname: '/item/[key]', params: { key: e.key } });
@@ -56,7 +73,7 @@ export default function Library() {
   return (
     <Screen
       title="Library"
-      actions={!titles ? [] : [{ icon: grid ? 'rows-3' : 'layout-grid', label: grid ? 'Show as list' : 'Show as grid', onPress: () => setGrid(!grid) }]}
+      actions={!titles ? [] : [{ icon: grid ? 'rows-3' : 'layout-grid', label: grid ? 'Show as list' : 'Show as grid', onPress: () => setView({ list: grid }) }]}
       onRefresh={() => void s.sync()}
       refreshing={s.syncing}
       glow={last?.posterPath ?? null}
@@ -68,13 +85,20 @@ export default function Library() {
         <LibraryLists />
       ) : (
         <>
-          {front ? null : (
-            <Chips active={filter}>
-              {FILTERS.map((f, i) => (
-                <Chip key={f.label} label={f.label} active={i === filter} onPress={() => setFilter(i)} />
-              ))}
+          {ofKind.length > 0 ? (
+            <Chips active={filter ? filter + (genres.length > 0 ? 2 : 1) : 0}>
+              {[
+                <Chip key="sort" icon="arrow-up-down" label={sort} accessibilityLabel={`Sorted by ${sort}`} onPress={() => setChoosing('sort')} />,
+                ...(genres.length > 0 ? [<Chip key="genre" menu label={genre ?? 'Genre'} active={genre != null} accessibilityLabel={genre ? `Genre: ${genre}` : 'Genre'} onPress={() => setChoosing('genre')} />] : []),
+                ...FILTERS.map((f, i) => <Chip key={f.label} label={f.label} active={i === filter} onPress={() => setFilter(i)} />),
+              ]}
             </Chips>
-          )}
+          ) : null}
+          {choosing === 'sort' ? (
+            <Choices title="Sort by" items={sorts.map((value) => ({ value, label: value }))} value={sort} onPick={(value) => setView({ sort: value })} onClose={() => setChoosing(null)} />
+          ) : choosing === 'genre' ? (
+            <Choices title="Genre" items={[{ value: '', label: 'All genres' }, ...genres.map((value) => ({ value, label: value }))]} value={genre ?? ''} onPick={(value) => setView({ genre: value || null })} onClose={() => setChoosing(null)} />
+          ) : null}
           {entries.length === 0 ? (
             all.length === 0 && videos.length === 0 && filter === 0 ? (
               <Empty art="empty-library" title="Your library is empty" actions={<Button icon="search" label="Search for a show" onPress={() => router.push('/search')} />}>

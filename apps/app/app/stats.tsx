@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
 import { PROVIDERS } from '@scrosync/adapters';
 import { RecapCard } from '@/components/stats/RecapCard';
-import { Card, Divider, Loading, Progress, Screen, Section, Segmented, Txt } from '@/components/ui';
+import { Card, Divider, Loading, Poster, Progress, Screen, Section, Segmented, Txt } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { playsByMonth, statsOf } from '@/lib/media';
+import { playsByMonth, statsOf, titleOf } from '@/lib/media';
 import { timeZone, today, useLibrary } from '@/storage/ServicesProvider';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -27,6 +28,7 @@ export default function Stats() {
   const playsLabel = (n: number) => `${n} play${n === 1 ? '' : 's'}`;
 
   const providers = Object.entries(stats.byProvider).sort((a, b) => b[1].plays - a[1].plays);
+  const titles = Object.entries(stats.byTitle).sort((a, b) => b[1].minutes - a[1].minutes || b[1].plays - a[1].plays).slice(0, 5);
   const genres = Object.entries(stats.byGenre).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const genreTotal = Math.max(1, genres.reduce((sum, [, n]) => sum + n, 0));
   const numbers: [string, string][] = [
@@ -96,6 +98,26 @@ export default function Stats() {
           Daily streak {stats.currentDailyStreak} (best {stats.longestDailyStreak}) · Weekly streak {stats.currentWeeklyStreak} (best {stats.longestWeeklyStreak})
         </Txt>
       </Card>
+
+      {titles.length > 0 ? (
+        <>
+          <Section title="Most watched" />
+          <Card className="gap-3">
+            {titles.map(([key, v]) => (
+              <Pressable key={key} onPress={() => router.push({ pathname: '/item/[key]', params: { key } })} accessibilityRole="button" className="flex-row items-center gap-3 active:opacity-80">
+                <Poster size={40} path={data.meta.get(key)?.posterPath} />
+                <View className="min-w-0 flex-1 gap-1.5">
+                  <View className="flex-row justify-between gap-3">
+                    <Txt weight={600} numberOfLines={1} className="flex-1">{titleOf(key, data.states.find((x) => x.canonicalKey === key), data.meta)}</Txt>
+                    <Txt variant="sub" tone="muted">{v.minutes < 60 ? `${Math.round(v.minutes)} min` : `${Math.round(v.minutes / 60)} h`}</Txt>
+                  </View>
+                  <Progress pct={(v.minutes * 100) / Math.max(1, titles[0]![1].minutes)} height={6} />
+                </View>
+              </Pressable>
+            ))}
+          </Card>
+        </>
+      ) : null}
 
       <Section title="Top genres" />
       {genres.length === 0 ? (

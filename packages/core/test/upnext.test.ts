@@ -50,6 +50,14 @@ describe('upNext', () => {
     expect(upNext([...watched, dropped], meta, { today })).toEqual([]);
   });
 
+  it('pinned shows come before the ones watched later', () => {
+    const two = new Map([...meta, ['show:tmdb:2', { ...meta.get('show:tmdb:1399')!, tmdbId: 2 }]]);
+    const watched = [ep(1, 1), { ...ep(1, 1, '2026-11-02T00:00:00Z'), canonicalKey: 'show:tmdb:2:s1:e1' }];
+    const order = (states: MediaState[]) => upNext(states, two, { today }).map((u) => u.showKey);
+    expect(order(watched)).toEqual(['show:tmdb:2', 'show:tmdb:1399']);
+    expect(order([...watched, { ...ep(1, 1), canonicalKey: 'show:tmdb:1399', status: null, pinned: true }])).toEqual(['show:tmdb:1399', 'show:tmdb:2']);
+  });
+
   it('calendar shows upcoming episodes of active shows and watchlisted movie releases', () => {
     const movieMeta: Metadata = { tmdbId: 9, mediaType: 'movie', title: 'Upcoming', releaseDate: '2026-12-20', genres: [], episodes: [] };
     const all = new Map([...meta, ['movie:tmdb:9', movieMeta]]);
@@ -58,5 +66,8 @@ describe('upNext', () => {
     expect(entries.map((e) => e.key)).toEqual(['movie:tmdb:9']);
     const far = calendar([ep(1, 1)], all, '2098-12-15', 30);
     expect(far).toEqual([expect.objectContaining({ key: 'show:tmdb:1399:s2:e3', date: '2099-01-01' })]);
+    // Looking back: what aired lately, whether it was watched, and where a season began.
+    const past = calendar([ep(1, 3), ep(2, 1)], all, '2012-04-09', 0, 14);
+    expect(past.map((e) => [e.key, e.watched, e.premiere])).toEqual([['show:tmdb:1399:s2:e1', true, true], ['show:tmdb:1399:s2:e2', false, false]]);
   });
 });

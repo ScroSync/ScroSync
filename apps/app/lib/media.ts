@@ -1,6 +1,6 @@
 import { Alert, Platform, Share } from 'react-native';
-import { computeStats, isVideo, parseCanonicalKey, showKeyOf, showProgress, type Ids, type MediaState, type Metadata, type SeasonProgress, type ShowProgress, type SmartItem, type WatchEvent } from '@scrosync/core';
-import type { LibraryData } from '@/storage/ServicesProvider';
+import { computeStats, isVideo, localDateBucket, parseCanonicalKey, showKeyOf, showProgress, type Ids, type MediaState, type Metadata, type SeasonProgress, type ShowProgress, type SmartItem, type WatchEvent } from '@scrosync/core';
+import type { LibraryData } from '@/storage/library';
 
 /** Shared by Stats and the You summary: full or one-year stats with runtimes and genres per event. */
 export function statsOf(data: LibraryData, today: string, timeZone: string, year?: number) {
@@ -73,7 +73,22 @@ export interface Entry extends SmartItem {
   progressPct?: number;
   /** The season the user is in. */
   season?: SeasonProgress;
+  /** Aired episodes not watched yet, of a show the user started. */
+  left?: number;
+  onHold: boolean;
+  pinned: boolean;
 }
+
+/** Library orders, by the name on the chip. */
+export const SORTS: Record<string, (a: Entry, b: Entry) => number> = {
+  'Last watched': (a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt),
+  Title: (a, b) => a.title.localeCompare(b.title),
+  'Episodes left': (a, b) => (a.left || Infinity) - (b.left || Infinity) || 0, // Infinity - Infinity is NaN
+  'My rating': (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
+  Year: (a, b) => (b.year ?? 0) - (a.year ?? 0),
+};
+
+export const minutesText = (n: number) => [n >= 60 ? `${Math.floor(n / 60)} h` : null, n % 60 || n < 60 ? `${Math.round(n % 60)} min` : null].filter(Boolean).join(' ');
 
 /** Progress in the season of the next episode, or of the last one watched. */
 export const seasonOf = (p: ShowProgress) => p.seasons.find((x) => x.season === (p.next ?? p.lastWatched)?.season);
@@ -100,10 +115,12 @@ export function libraryEntries(data: LibraryData, today: string): Entry[] {
     let status = st?.status ?? null;
     let progressPct: number | undefined;
     let season: SeasonProgress | undefined;
+    let left: number | undefined;
     if (p.kind === 'show' && eps.length > 0) {
       const prog = meta ? showProgress(meta.episodes, new Set(eps.map((e) => `${e.season}:${e.episode}`)), { today }) : null;
       progressPct = prog?.pct;
       season = prog ? seasonOf(prog) : undefined;
+      left = prog ? prog.aired - prog.watched : undefined;
       // A deliberate show-level choice (watchlist excluded: watching an episode moves it on) wins over derived progress.
       if (status == null || status === 'plan_to_watch') status = prog && prog.aired > 0 && prog.watched >= prog.aired ? 'completed' : 'in_progress';
     }
@@ -124,13 +141,61 @@ export function libraryEntries(data: LibraryData, today: string): Entry[] {
       year: meta?.releaseDate ? Number(meta.releaseDate.slice(0, 4)) : null,
       ...(progressPct != null ? { progressPct } : {}),
       ...(season ? { season } : {}),
+      ...(left != null ? { left } : {}),
+      onHold: !!st?.hiddenFromProgress,
+      pinned: !!st?.pinned,
     });
   }
-  return out.sort((a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt));
+  return out.sort(SORTS['Last watched']);
 }
 
 /** The local day of a play. One known only by its date is stored as midnight UTC, which is the day before in the Americas. */
 export const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, Date.parse(iso) % 86_400_000 === 0 ? { timeZone: 'UTC' } : undefined);
+
+/** Syncing only ever moves a title's last date forward. After the user corrects or removes a play, the plays that are left know better. */
+export function withPlayDates(states: MediaState[], events: WatchEvent[]): MediaState[] {
+  const last = new Map<string, string>();
+  for (const e of events) if (e.canonicalKey && e.watchedAt > (last.get(e.canonicalKey) ?? '')) last.set(e.canonicalKey, e.watchedAt);
+  return states.map((x) => {
+    const at = last.get(x.canonicalKey);
+    return at && at !== x.lastWatchedAt ? { ...x, lastWatchedAt: at } : x;
+  });
+}
+
+/** Finished plays by local day, latest first. */
+export function historyOf(events: WatchEvent[], timeZone: string): { day: string; plays: WatchEvent[] }[] {
+  const days = new Map<string, WatchEvent[]>();
+  for (const e of events.filter((x) => x.status === 'completed').sort((a, b) => b.watchedAt.localeCompare(a.watchedAt))) {
+    const day = localDateBucket(e.watchedAt, Date.parse(e.watchedAt) % 86_400_000 === 0 ? 'UTC' : timeZone);
+    const plays = days.get(day);
+    if (plays) plays.push(e);
+    else days.set(day, [e]);
+  }
+  return [...days].map(([day, plays]) => ({ day, plays })).sort((a, b) => b.day.localeCompare(a.day));
+}
+
+/** The plays of one day with the episodes of a show together, latest first. A video or a play without a match stands alone. */
+export function byTitle(plays: WatchEvent[]): { key: string; plays: WatchEvent[] }[] {
+  const out = new Map<string, WatchEvent[]>();
+  for (const e of plays) {
+    const key = (e.canonicalKey && showKeyOf(e.canonicalKey)) ?? e.canonicalKey ?? e.clientEventId;
+    const list = out.get(key);
+    if (list) list.push(e);
+    else out.set(key, [e]);
+  }
+  return [...out].map(([key, list]) => ({ key, plays: list }));
+}
+
+/** "S2 · E3 to E5" for episodes in a row, "S2" or "S1, S2" for others. */
+export function episodeRange(plays: Pick<WatchEvent, 'canonicalKey'>[]): string {
+  const at = plays.map((e) => parseCanonicalKey(e.canonicalKey!)!);
+  const seasons = [...new Set(at.map((x) => x.season!))].sort((a, b) => a - b);
+  const episodes = [...new Set(at.map((x) => x.episode!))].sort((a, b) => a - b);
+  const first = episodes[0]!;
+  const last = episodes.at(-1)!;
+  if (seasons.length > 1 || last - first !== episodes.length - 1) return seasons.map((x) => `S${x}`).join(', ');
+  return `S${seasons[0]} · E${first}${last > first ? ` to E${last}` : ''}`;
+}
 
 /** YouTube videos, last watched first: the latest play of each, and how many there are. */
 export function videosOf(events: WatchEvent[]): { play: WatchEvent; plays: number }[] {

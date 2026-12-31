@@ -66,6 +66,9 @@ describe('media state merge', () => {
     const m = mergeMediaState(a, b);
     expect(m.userRating).toBe(9);
     expect(m.hiddenFromProgress).toBe(true);
+    // A newer row without a pin comes from an app that does not know pins: it keeps ours. Unpinning is an explicit false.
+    expect(mergeMediaState(st({ pinned: true }), b).pinned).toBe(true);
+    expect(mergeMediaState(st({ pinned: true }), { ...b, pinned: false }).pinned).toBe(false);
     expect(m.playCount).toBe(3);
     expect(mergeMediaState(b, a).userRating).toBe(9);
   });

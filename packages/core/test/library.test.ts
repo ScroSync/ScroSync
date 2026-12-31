@@ -99,6 +99,48 @@ describe('rewatch play counts', () => {
     expect(await store.get('canonical_media_state', 'movie:tmdb:605')).toMatchObject({ status: 'completed', playCount: 1 });
   });
 
+  it('a play marked on a past day counts, even after a later choice, and one play can be removed', async () => {
+    const { store, lib } = await fresh();
+    const ids = { mediaType: 'movie' as const, tmdbId: 603 };
+    const key = 'movie:tmdb:603';
+    const shown = async () => {
+      const s = await store.get('canonical_media_state', key);
+      return [s?.status ?? null, s?.playCount];
+    };
+    await lib.setStatus(ids, 'plan_to_watch');
+    await lib.markWatched(ids, '2020-12-23');
+    expect(await shown()).toEqual(['completed', 1]);
+    const [old] = await store.eventsFor(key);
+    expect(old).toMatchObject({ watchedAt: '2020-12-23T00:00:00.000Z', timestampPrecision: 'day_only' });
+
+    await lib.markWatched(ids);
+    expect(await shown()).toEqual(['completed', 2]);
+    const putBack = await lib.removePlay(old!);
+    expect(await shown()).toEqual(['completed', 1]);
+    await putBack();
+    expect(await shown()).toEqual(['completed', 2]);
+
+    // Moved to another day, undone, and moved to that day again.
+    for (let i = 0; i < 2; i++) {
+      const undoRemove = await lib.removePlay(old!);
+      const undoMark = await lib.markWatchedWithUndo(ids, '2021-05-01');
+      expect((await store.eventsFor(key)).filter((e) => !e.deleted).map((e) => e.watchedAt.slice(0, 10))).toContain('2021-05-01');
+      expect(await shown()).toEqual(['completed', 2]);
+      await undoMark();
+      await undoRemove();
+      expect((await store.eventsFor(key)).filter((e) => !e.deleted).map((e) => e.watchedAt.slice(0, 10))).toContain('2020-12-23');
+      expect(await shown()).toEqual(['completed', 2]);
+    }
+    await lib.removePlay(old!);
+    expect(await shown()).toEqual(['completed', 1]);
+    await lib.removePlay((await store.eventsFor(key)).find((e) => !e.deleted)!);
+    expect(await shown()).toEqual([null, 0]);
+
+    // An automated report from before the user's choice still does not count.
+    await lib.recordEvents([{ ...old!, clientEventId: 'plex-1', provider: 'plex', watchedAt: '2021-01-01T20:00:00.000Z', deleted: false }]);
+    expect(await shown()).toEqual([null, 0]);
+  });
+
   it('rating an unwatched title creates its row without pinning it unwatched', async () => {
     const { store, lib } = await fresh();
     await lib.update('movie:tmdb:27205', { userRating: 7 });

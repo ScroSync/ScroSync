@@ -1,4 +1,4 @@
-import { MetadataSchema, type EpisodeMeta, type Metadata } from '@scrosync/core';
+import { MetadataSchema, localDateBucket, type EpisodeMeta, type Metadata } from '@scrosync/core';
 import { MetadataUnavailableError, patiently, sleep } from '@/lib/metadataRetry';
 import { TMDB_TOKEN } from './metadataKeys';
 import { secrets } from './secrets';
@@ -23,6 +23,8 @@ const CREW_JOBS = new Set(['Director', 'Writer', 'Screenplay', 'Creator', 'Produ
 const EPISODE_JOBS = new Set(['Director', 'Writer', 'Teleplay', 'Story', 'Screenplay']);
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const text = (node: Json, field: string): string | null => {
   if (!node || node[field] == null) return null;
@@ -284,10 +286,14 @@ async function tvmazeShow(imdb: string | null, tvdb: number | null, tvmazeId?: s
 }
 
 function tvEpisode(ep: Json): EpisodeMeta {
+  // Without an air time, TVmaze fills airstamp with noon UTC.
+  const airsAt = text(ep, 'airtime') ? text(ep, 'airstamp') : null;
   return {
     season: integer(ep, 'season') ?? 0,
     episode: integer(ep, 'number') ?? 0,
-    airDate: text(ep, 'airdate'),
+    // airdate is the day at the broadcaster, which can be the day before or after here.
+    airDate: airsAt ? localDateBucket(airsAt, timeZone) : text(ep, 'airdate'),
+    airsAt,
     name: text(ep, 'name'),
     runtime: integer(ep, 'runtime'),
     stillPath: text(ep.image, 'medium'),
@@ -352,6 +358,7 @@ async function openMetadata(tmdbId: number, mediaType: 'movie' | 'tv'): Promise<
     backdropPath: text((show._embedded?.images ?? []).find((i: Json) => i.type === 'background')?.resolutions?.original, 'url'),
     runtimeMins: firstNonNull(integer(show, 'runtime'), integer(show, 'averageRuntime')),
     releaseDate: firstNonNull(text(show, 'premiered'), premiered),
+    status: text(show, 'status'),
     genres: (show.genres ?? []).map(String).filter(Boolean),
     episodes,
     nextEpisode: integer(next, 'season') != null && integer(next, 'number') != null ? tvEpisode(next) : null,
@@ -431,6 +438,16 @@ async function tmdbMetadata(token: string, id: number, mediaType: 'movie' | 'tv'
     }
   }
   const next = show.next_episode_to_air;
+  if (next) {
+    // TMDB knows only the day an episode airs, and that is the day at the broadcaster. TVmaze has the time.
+    const timed = await tvmazeShow(text(show.external_ids, 'imdb_id'), integer(show.external_ids, 'tvdb_id')).catch(() => null);
+    for (const ep of timed?._embedded?.episodes ?? []) {
+      const { season, episode, airsAt, airDate } = tvEpisode(ep);
+      const e = airsAt ? episodes.find((x) => x.season === season && x.episode === episode) : undefined;
+      // Another day means that the two number their episodes differently.
+      if (e?.airDate && Math.abs(Date.parse(e.airDate) - Date.parse(ep.airdate)) <= 86_400_000) Object.assign(e, { airsAt, airDate });
+    }
+  }
   const nextEpisode: EpisodeMeta | null =
     next && typeof next === 'object'
       ? (episodes.find((e) => e.season === Number(next.season_number) && e.episode === Number(next.episode_number)) ?? {
@@ -454,6 +471,7 @@ async function tmdbMetadata(token: string, id: number, mediaType: 'movie' | 'tv'
     backdropPath: text(show, 'backdrop_path'),
     runtimeMins: Array.isArray(runTimes) && runTimes.length ? Number(runTimes[0]) : null,
     releaseDate: text(show, 'first_air_date'),
+    status: text(show, 'status'),
     genres: tmdbGenres(show),
     episodes,
     nextEpisode,
@@ -481,6 +499,26 @@ function trailer(m: Json): string | null {
   }
   return any;
 }
+
+/** Where a title streams, rents and sells, by country. TMDB passes on JustWatch data and links to its own page with the offers. */
+function offers(m: Json): Json {
+  const names = (list: Json[]) => {
+    const seen = new Set<number>();
+    return list
+      .filter((p) => !seen.has(p.provider_id) && seen.add(p.provider_id))
+      .sort((a, b) => Number(a.display_priority ?? 0) - Number(b.display_priority ?? 0))
+      .map((p) => ({ name: text(p, 'provider_name'), logo: text(p, 'logo_path') }));
+  };
+  return Object.fromEntries(
+    Object.entries<Json>(m?.['watch/providers']?.results ?? {}).map(([country, o]) => [
+      country,
+      { link: text(o, 'link'), stream: names([...(o.flatrate ?? []), ...(o.free ?? []), ...(o.ads ?? [])]), rent: names(o.rent ?? []), buy: names(o.buy ?? []) },
+    ]),
+  );
+}
+
+const posters = (list: Json[] | undefined, mediaType: 'movie' | 'tv') =>
+  (list ?? []).slice(0, 20).map((r) => ({ key: `${mediaType === 'movie' ? 'movie' : 'show'}:tmdb:${r.id}`, title: text(r, 'title') ?? text(r, 'name'), posterPath: text(r, 'poster_path') }));
 
 const creditPerson = (c: Json, role: string | null) => ({
   id: Number(c.id ?? 0),
@@ -516,6 +554,7 @@ async function openTitleDetails(tmdbId: number, mediaType: 'movie' | 'tv'): Prom
   out.overview = out.overview ?? plain(text(show, 'summary'));
   out.status = text(show, 'status');
   out.homepage = out.homepage ?? text(show, 'officialSite');
+  out.source = { name: 'TVmaze', url: text(show, 'url') };
   out.seasons = seasons.size || null;
   out.episodes = episodes.length || null;
   out.last_air_date = lastAir;
@@ -551,9 +590,11 @@ export async function fetchTitleDetails(tmdbId: number, mediaType: 'movie' | 'tv
   const tv = mediaType === 'tv';
   try {
     const m = await tmdb(token, `/${mediaType}/${tmdbId}`, {
-      append_to_response: tv ? 'aggregate_credits,videos,content_ratings' : 'credits,videos,release_dates',
+      append_to_response: `${tv ? 'aggregate_credits,videos,content_ratings' : 'credits,videos,release_dates'},recommendations,watch/providers`,
     });
     if (!m) return null;
+    const series = m.belongs_to_collection?.id;
+    const collection = series ? await tmdb(token, `/collection/${series}`).catch(() => null) : null;
     const out: Json = {
       overview: text(m, 'overview'),
       tagline: text(m, 'tagline'),
@@ -564,6 +605,13 @@ export async function fetchTitleDetails(tmdbId: number, mediaType: 'movie' | 'tv
       original_language: text(m, 'original_language'),
       certification: certification(m, tv),
       trailer: trailer(m),
+      source: { name: 'TMDB', url: `https://www.themoviedb.org/${mediaType}/${tmdbId}` },
+      offers: offers(m),
+      similar: posters(m.recommendations?.results, mediaType),
+      collection: collection && {
+        name: text(collection, 'name'),
+        titles: posters((collection.parts ?? []).filter((p: Json) => p.id !== tmdbId).sort((a: Json, b: Json) => (text(a, 'release_date') ?? '9').localeCompare(text(b, 'release_date') ?? '9')), 'movie'),
+      },
       companies: [],
       crew: [],
       cast: [],
@@ -598,6 +646,21 @@ export async function fetchTitleDetails(tmdbId: number, mediaType: 'movie' | 'tv
   } catch {
     return openTitleDetails(tmdbId, mediaType).catch(() => null);
   }
+}
+
+let countries: Promise<Record<string, string>> | null = null;
+
+/** Names of the countries JustWatch covers, by code. Phones have no list of their own. */
+export function watchCountries(): Promise<Record<string, string>> {
+  countries ??= (async () => {
+    const token = await secrets.get(TMDB_TOKEN);
+    const list = token ? await tmdb(token, '/watch/providers/regions') : null;
+    return Object.fromEntries((list?.results ?? []).map((c: Json) => [c.iso_3166_1, c.english_name]));
+  })().catch(() => {
+    countries = null; // offline: ask again next time
+    return {};
+  });
+  return countries;
 }
 
 export async function fetchEpisodeDetails(tmdbId: number, season: number, episode: number): Promise<Json | null> {

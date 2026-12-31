@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Rating, Row, Sheet, Still, Txt, useToast } from '@/components/ui';
 import { OpenInButton } from '@/components/title/OpenInButton';
 import { PeopleRow, useEpisodeDetails } from '@/components/title/details';
+import { useWatched, type Mark } from '@/components/title/Watched';
 import { idsOf, stremioUrl, titleOf } from '@/lib/media';
 import { today, useLibrary, useServices } from '@/storage/ServicesProvider';
 
@@ -13,6 +15,8 @@ export function EpisodeSheet({ showKey, season, episode, onClose, fromDetail }: 
   const s = useServices();
   const data = useLibrary();
   const toast = useToast();
+  const { mark } = useWatched();
+  const [shown, setShown] = useState(false);
   const meta = data?.meta.get(showKey);
   const ep = meta?.episodes.find((e) => e.season === season && e.episode === episode);
   const epKey = `${showKey}:s${season}:e${episode}`;
@@ -25,48 +29,47 @@ export function EpisodeSheet({ showKey, season, episode, onClose, fromDetail }: 
 
   if (!data) return null;
 
+  const hidden = !!data.hideSpoilers && !done && !shown;
   const showTitle = titleOf(showKey, undefined, data.meta);
-  const episodeTitle = `S${season} · E${episode}${ep?.name ? ` · ${ep.name}` : ''}`;
+  const episodeTitle = `S${season} · E${episode}${ep?.name && !hidden ? ` · ${ep.name}` : ''}`;
   const sub = [
     showTitle,
     ep?.airDate ? (aired ? ep.airDate : `Airs ${ep.airDate}`) : null,
     aired && (ep?.runtime ?? meta?.runtimeMins) ? `${ep?.runtime ?? meta?.runtimeMins} min` : null,
-    d?.rating ? `Rating ${d.rating}` : null,
+    d?.rating && !hidden ? `Rating ${d.rating}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
-  const markWatchedHere = async () => {
+  const markWatchedHere = () => {
     if (!ids) return;
-    const undo: (() => Promise<void>)[] = [];
+    const marks: Mark[] = [];
     for (const e of meta?.episodes ?? []) {
       if (e.season <= 0) continue;
       if (e.airDate == null || e.airDate > today()) continue;
       if (e.season > season || (e.season === season && e.episode > episode)) continue;
       const key = `${showKey}:s${e.season}:e${e.episode}`;
       if (data.states.some((x) => x.canonicalKey === key && x.status === 'completed')) continue;
-      undo.push(await s.library.markWatchedWithUndo({ ...ids, mediaType: 'episode', season: e.season, episode: e.episode }));
+      marks.push({ ids: { ...ids, mediaType: 'episode', season: e.season, episode: e.episode }, released: e.airDate });
     }
     onClose();
-    if (undo.length === 0) toast({ message: 'Already up to date' });
-    else {
-      toast({
-        message: `Marked ${undo.length} episodes watched`,
-        action: { label: 'Undo', onPress: () => void Promise.all(undo.map((run) => run())) },
-      });
-    }
+    if (marks.length === 0) toast({ message: 'Already up to date' });
+    else mark(marks, marks.length === 1 ? 'Episode watched' : `${marks.length} episodes watched`);
   };
 
   return (
     <Sheet visible onClose={onClose}>
       <Row className="flex-nowrap items-start gap-3">
-        <Still path={still} width={72} />
+        <Still path={still} width={72} blur={hidden} />
         <View className="flex-1 gap-0.5">
           <Txt variant="headline" weight={800} numberOfLines={2}>{episodeTitle}</Txt>
           {sub ? <Txt variant="sub" tone="muted" numberOfLines={2}>{sub}</Txt> : null}
         </View>
       </Row>
-      {d?.overview ?? ep?.overview ? <Txt tone="muted" numberOfLines={4}>{d?.overview ?? ep?.overview}</Txt> : null}
+      {hidden && (ep?.name || ep?.overview || still) ? (
+        <Button size="sm" kind="secondary" label="Show name, picture and text" className="self-start" onPress={() => setShown(true)} />
+      ) : null}
+      {!hidden && (d?.overview ?? ep?.overview) ? <Txt tone="muted" numberOfLines={4}>{d?.overview ?? ep?.overview}</Txt> : null}
 
       <Button
         kind={done ? 'secondary' : 'primary'}
@@ -81,12 +84,8 @@ export function EpisodeSheet({ showKey, season, episode, onClose, fromDetail }: 
             toast({ message: 'Marked unwatched' });
           } else {
             if (!ids) return;
-            const undo = await s.library.markWatchedWithUndo({ ...ids, mediaType: 'episode', season, episode });
             onClose();
-            toast({
-              message: `Marked S${season} · E${episode} watched`,
-              action: { label: 'Undo', onPress: () => void undo() },
-            });
+            mark([{ ids: { ...ids, mediaType: 'episode', season, episode }, released: ep?.airDate }], `S${season} · E${episode} watched`);
           }
         }}
       />
@@ -100,14 +99,14 @@ export function EpisodeSheet({ showKey, season, episode, onClose, fromDetail }: 
           label="Watched up to here"
           disabled={!aired}
           className="self-stretch"
-          onPress={() => void markWatchedHere()}
+          onPress={markWatchedHere}
         />
       ) : null}
 
       <Txt variant="label" tone="muted">Your rating</Txt>
       <Rating value={state?.userRating} onChange={(n) => void s.library.update(epKey, { userRating: n })} />
 
-      {d && d.crew.length + d.guest_stars.length > 0 ? (
+      {d && !hidden && d.crew.length + d.guest_stars.length > 0 ? (
         <>
           <Txt variant="label" tone="muted">Cast & crew</Txt>
           <PeopleRow people={[...d.crew, ...d.guest_stars]} from={fromDetail ? titleOf(showKey, undefined, data.meta) : 'Home'} onOpen={onClose} />

@@ -40,11 +40,16 @@ export class Library {
     await this.store.write('canonical_media_state', [{ ...existing, ...derived, userRating, hiddenFromProgress, notes, title, encryptedNotes, updatedAt }]);
   }
 
+  /** `at` is a moment, or a day like "2026-12-23" when the time is not known. */
   async markWatched(ids: Ids & { title?: string | null }, at = this.store.now(), source = 'manual'): Promise<string | null> {
+    const day = at.length === 10;
+    if (day) at += 'T00:00:00.000Z';
     const key = canonicalKey(ids);
     if (!key) return null;
+    const clientEventId = scrobbleEventId(source, key, at);
+    const removed = await this.store.get('watch_events', clientEventId); // the same day can be picked again after an undo
     await this.recordEvents([{
-      clientEventId: scrobbleEventId(source, key, at),
+      clientEventId,
       canonicalKey: key,
       provider: source,
       mediaType: ids.mediaType === 'show' ? 'series' : ids.mediaType ?? null,
@@ -55,39 +60,53 @@ export class Library {
       imdbId: ids.imdbId ?? null,
       tvdbId: ids.tvdbId ?? null,
       watchedAt: at,
-      timestampPrecision: 'exact',
+      timestampPrecision: day ? 'day_only' : 'exact',
       progressPct: 100,
       status: 'completed',
       deleted: false,
-      updatedAt: this.store.now(),
+      updatedAt: this.store.now(removed?.updatedAt),
     }]);
     const cur = await this.store.get('canonical_media_state', key);
-    // A clock that ran ahead pinned this title in the future: the user's own mark still counts.
-    if (cur?.manualOverrideAt && cur.manualOverrideAt > this.store.now()) {
+    // The user's own mark counts even when an earlier choice is dated after it: they picked a past day, or a clock ran ahead.
+    if (cur?.manualOverrideAt && cur.manualOverrideAt > (source === 'manual' ? at : this.store.now())) {
       const { status, playCount, maxProgressPct } = deriveState(key, await this.store.eventsFor(key), at);
       await this.store.write('canonical_media_state', [{ ...cur, status, playCount, maxProgressPct, manualOverrideAt: this.store.now(cur.manualOverrideAt) }]);
     }
     return key;
   }
 
-  /** Marks watched for a button that offers Undo: the returned call takes back only that play and restores the state before it. */
-  async markWatchedWithUndo(ids: Ids & { title?: string | null }): Promise<() => Promise<void>> {
-    const at = this.store.now();
+  /** Marks watched for a button that offers Undo: the returned call takes back only that play and restores the state before it. `on` is a day. */
+  async markWatchedWithUndo(ids: Ids & { title?: string | null }, on?: string): Promise<() => Promise<void>> {
+    const at = on ? `${on}T00:00:00.000Z` : this.store.now();
     const key = canonicalKey(ids);
     if (!key) return async () => undefined;
     const before = await this.store.get('canonical_media_state', key);
-    await this.markWatched(ids, at);
+    await this.markWatched(ids, on ?? at);
     return async () => {
       const play = await this.store.get('watch_events', scrobbleEventId('manual', key, at));
       if (!play || play.deleted) return; // dropped as a repeat of another play, or already undone
-      const now = this.store.now();
-      await this.store.write('watch_events', [{ ...play, deleted: true, updatedAt: this.store.now(play.updatedAt) }]);
-      const left = deriveState(key, await this.store.eventsFor(key), now);
-      // When the play count differs from before, another tap or a sync changed the plays: go by the ones that are left.
-      const { status, playCount, maxProgressPct } = before?.playCount === left.playCount ? before : left;
-      const cur = (await this.store.get('canonical_media_state', key))!;
-      await this.store.write('canonical_media_state', [{ ...cur, status, playCount, maxProgressPct, manualOverrideAt: this.store.now(cur.manualOverrideAt, play.watchedAt) }]);
+      await this.removePlay(play, before);
     };
+  }
+
+  /** Removes one play. The returned call puts it back. */
+  async removePlay(play: WatchEvent, before?: MediaState): Promise<() => Promise<void>> {
+    const cur = play.canonicalKey ? await this.store.get('canonical_media_state', play.canonicalKey) : undefined;
+    await this.setPlay(play, true, before);
+    return () => this.setPlay(play, false, cur);
+  }
+
+  /** The title goes back to `before` when that has as many plays as are left, else to what they add up to. */
+  private async setPlay(play: WatchEvent, deleted: boolean, before?: MediaState): Promise<void> {
+    const stored = await this.store.get('watch_events', play.clientEventId);
+    await this.store.write('watch_events', [{ ...play, deleted, updatedAt: this.store.now(play.updatedAt, stored?.updatedAt) }]);
+    const key = play.canonicalKey;
+    const cur = key ? await this.store.get('canonical_media_state', key) : undefined;
+    if (!key || !cur) return; // a YouTube video has no state
+    const left = deriveState(key, await this.store.eventsFor(key), this.store.now());
+    // When the play count differs from before, another tap or a sync changed the plays: go by the ones that are left.
+    const { status, playCount, maxProgressPct } = before?.playCount === left.playCount ? before : left;
+    await this.store.write('canonical_media_state', [{ ...cur, status, playCount, maxProgressPct, manualOverrideAt: this.store.now(cur.manualOverrideAt, play.watchedAt) }]);
   }
 
   /** Removes the item's plays and pins it unwatched; the manual override beats older automated reports. */
@@ -121,7 +140,7 @@ export class Library {
     return key;
   }
 
-  async update(key: string, patch: Partial<Pick<MediaState, 'userRating' | 'notes' | 'hiddenFromProgress' | 'deleted'>>): Promise<void> {
+  async update(key: string, patch: Partial<Pick<MediaState, 'userRating' | 'notes' | 'hiddenFromProgress' | 'pinned' | 'deleted'>>): Promise<void> {
     // Rating or noting an unwatched title creates its row without a manual override, so older imported plays still land.
     const cur = (await this.store.get('canonical_media_state', key)) ?? ({ canonicalKey: key, status: null, playCount: 0, hiddenFromProgress: false, deleted: false } as MediaState);
     // A cleared note is '', because a missing one means "not readable here" to the merge.
