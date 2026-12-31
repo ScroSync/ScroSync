@@ -1,6 +1,9 @@
 import { Badge, Button, Card, Row, Txt } from '@/components/ui';
 
-export const LIFETIME_WARNING = 'Lifetime does not stop your current plan. Cancel that plan too, or it keeps charging.';
+/** Our server ends a web plan after a lifetime purchase. Only the customer can cancel a store plan. */
+export const lifetimeWarning = (provider: string | null | undefined) => (provider === 'DODO'
+  ? 'Your current plan then stops at the end of the time you paid for.'
+  : 'Lifetime does not stop your current plan. Cancel that plan too, or it keeps charging.');
 
 export function PlanCard({ label, price, per, sub, note, warning, featured, badge, cta, busy, disabled, onPress }: {
   label: string; price: string; per?: string; sub?: string; note?: string; warning?: string; featured?: boolean; badge?: string;

@@ -82,7 +82,9 @@ class BillingController {
         } catch (JacksonException e) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PAYLOAD");
         }
-        billing.processDodoEvent(webhookId, event);
+        UUID changed = billing.processDodoEvent(webhookId, event);
+        // After the transaction: this waits for Dodo.
+        if (changed != null) billing.endExtraPlans(changed);
         return Map.of("received", true);
     }
 

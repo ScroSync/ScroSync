@@ -6,7 +6,7 @@ import {
   type PurchaseConfirmation, type RequestPurchaseProps,
 } from 'expo-iap';
 import { Button, Txt } from '@/components/ui';
-import { LIFETIME_WARNING, PlanCard } from '@/components/BillingPlanCard';
+import { PlanCard, lifetimeWarning } from '@/components/BillingPlanCard';
 import { IAP_LIFETIME_ID, IAP_MONTHLY_ID, STORE_NAME } from '@/lib/billing';
 import { errorText } from '@/lib/errors';
 
@@ -14,11 +14,13 @@ import { errorText } from '@/lib/errors';
  * Native Apple/Google store billing: expo-iap (OpenIAP) buys; our server confirms through IAPKit.
  * Kept in a native-only component so web never mounts the IAP hook.
  */
-export function BillingIap({ userId, api, hasPlan, onEntitled }: {
+export function BillingIap({ userId, api, hasPlan, provider, onEntitled }: {
   userId: string | null;
   api: ApiClient;
   /** A plan that still renews, from the web or a store: a second one would charge twice. */
   hasPlan: boolean;
+  /** Who bills that plan. */
+  provider: string | null | undefined;
   onEntitled: () => void;
 }) {
   const [busy, setBusy] = useState<'monthly' | 'lifetime' | 'restore' | null>(null);
@@ -210,7 +212,7 @@ export function BillingIap({ userId, api, hasPlan, onEntitled }: {
           price={lifetimeProduct?.displayPrice ?? '—'}
           sub="One payment, no renewal"
           note={`Everything in ScroSync Hosted. Billed once by ${STORE_NAME}.`}
-          {...(hasPlan ? { warning: LIFETIME_WARNING } : {})}
+          {...(hasPlan ? { warning: lifetimeWarning(provider) } : {})}
           cta="Get lifetime"
           busy={busy === 'lifetime'}
           disabled={busyNow || !lifetimeProduct}

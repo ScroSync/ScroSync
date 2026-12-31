@@ -193,6 +193,7 @@ public class BillingService {
         }
         String email = accountEmail(userId);
         if (email == null || email.isBlank()) throw new ApiException(HttpStatus.CONFLICT, "ACCOUNT_EMAIL_MISSING");
+        closeCheckout(userId);
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("product_cart", List.of(Map.of("product_id", productId, "quantity", 1)));
@@ -213,7 +214,34 @@ public class BillingService {
             body.put("cancel_url", settings.appUrl() + "/billing?checkout=cancelled");
         }
 
-        return redirect(callDodo("POST", "/checkouts", body), "checkout_url");
+        ProviderReply reply = callDodo("POST", "/checkouts", body);
+        Redirect page = redirect(reply, "checkout_url");
+        db.sql("UPDATE users SET checkout_session = :session WHERE id = :id")
+                .param("session", text(reply.body(), "session_id")).param("id", userId).update();
+        return page;
+    }
+
+    /**
+     * Closes the payment page this account opened last. Two open pages can both be paid, and Dodo then charges for two
+     * plans. An exception means that the last page is paid, or may still be, and our webhook has not heard of it yet.
+     */
+    private void closeCheckout(UUID userId) {
+        String session = db.sql("SELECT checkout_session FROM users WHERE id = :id AND checkout_session IS NOT NULL")
+                .param("id", userId).query(String.class).optional().orElse(null);
+        if (session == null) return;
+        String path = "/checkouts/" + URLEncoder.encode(session, StandardCharsets.UTF_8);
+        ProviderReply closed = callDodo("POST", path + "/expire", Map.of());
+        if (closed.ok()) return;
+        // Dodo refuses to close a page that is over or that has a payment, and only its status tells which.
+        ProviderReply page = closed.status() == 0 ? closed : callDodo("GET", path, null);
+        if (page.status() == 0) throw new ApiException(HttpStatus.BAD_GATEWAY, "BILLING_PROVIDER_ERROR");
+        String payment = text(page.body(), "payment_status");
+        OffsetDateTime opened = instant(text(page.body(), "created_at"));
+        if (opened == null || opened.isBefore(OffsetDateTime.now().minusDays(1))) return;
+        boolean known = purchases(userId).stream().anyMatch(p -> p.provider().equals("DODO") && p.lastEventAt().isAfter(opened));
+        if ("processing".equals(payment) || ("succeeded".equals(payment) && !known)) {
+            throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_PENDING");
+        }
     }
 
     public Redirect portal(UUID userId) {
@@ -235,6 +263,7 @@ public class BillingService {
      */
     public void endPlans(UUID userId) {
         if (!settings.hosted()) return;
+        closeCheckout(userId);
         List<Purchase> purchases = purchases(userId);
         for (Purchase p : purchases) {
             if (p.provider().equals("DODO") && !p.lifetime() && !ENDED.contains(p.status())) cancelDodo(p.id());
@@ -242,6 +271,25 @@ public class BillingService {
         // Only the customer can cancel a store plan. IAPKit forgets the account; without an answer the deletion goes on.
         if (purchases.stream().anyMatch(p -> !p.provider().equals("DODO"))) {
             callIapkit("POST", "/v2/subscriptions/user-erasure", Map.of("userId", userId.toString()));
+        }
+    }
+
+    /**
+     * Leaves one web plan that renews. A lifetime purchase, or a second plan whose payment was approved late, would
+     * otherwise be charged next to the first one for good. Safe to repeat: a plan that already ends is left alone.
+     */
+    public void endExtraPlans(UUID userId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        List<Purchase> lasting = purchases(userId).stream()
+                .filter(p -> p.lifetime() ? grantsAccess(p, now) : p.provider().equals("DODO") && renews(p, now)).toList();
+        Purchase kept = best(lasting, now);
+        for (Purchase p : lasting) {
+            if (p == kept || p.lifetime()) continue;
+            // Paid time runs to its end. An unpaid plan has none left, and its next retry would charge.
+            Map<String, Object> end = p.status().equals("active") ? Map.of("cancel_at_next_billing_date", true) : Map.of("status", "cancelled");
+            if (!callDodo("PATCH", "/subscriptions/" + URLEncoder.encode(p.id(), StandardCharsets.UTF_8), end).ok()) {
+                log.warn("Dodo subscription {} still renews next to another plan", p.id());
+            }
         }
     }
 
@@ -261,16 +309,17 @@ public class BillingService {
 
     // ------------------------------------------------------------------ Dodo webhooks
 
+    /** Returns the account whose purchases changed, or null. */
     @Transactional
-    public boolean processDodoEvent(String eventId, JsonNode event) {
-        if (!settings.hosted()) return false;
+    public UUID processDodoEvent(String eventId, JsonNode event) {
+        if (!settings.hosted()) return null;
         String type = text(event, "type");
         if (type == null || type.isBlank()) type = "unknown";
-        if (!recordEvent(eventId, type)) return false;
+        if (!recordEvent(eventId, type)) return null;
         OffsetDateTime eventAt = instant(text(event, "timestamp"));
         if (eventAt == null) eventAt = OffsetDateTime.now();
         JsonNode data = object(event, "data");
-        if (data == null) return true;
+        if (data == null) return null;
 
         UUID userId = account(text(object(data, "metadata"), "user_id"));
         String customerId = text(object(data, "customer"), "customer_id");
@@ -279,7 +328,7 @@ public class BillingService {
 
         if ("payment.succeeded".equals(type)) {
             // One-time lifetime purchase. Subscription payments are driven by subscription.* events.
-            if (paysForSubscription(data)) return true;
+            if (paysForSubscription(data)) return null;
             if (paymentId == null || userId == null || !"lifetime".equals(plan)) {
                 log.warn("Dodo payment {} was paid but not applied: {}", paymentId, userId == null ? "no such account" : "not a lifetime product");
             } else {
@@ -287,12 +336,13 @@ public class BillingService {
                         .param("id", REFUNDED + paymentId).query(Integer.class).single() > 0;
                 upsert(userId, "DODO", customerId, paymentId, "lifetime", refunded ? "expired" : "active",
                         refunded ? eventAt : null, false, eventAt);
+                return userId;
             }
-            return true;
+            return null;
         }
         if ("refund.succeeded".equals(type) || "dispute.lost".equals(type) || "dispute.accepted".equals(type)) {
             // Subscriptions end through their own events, so only a fully refunded lifetime payment matters here.
-            if (paymentId == null || bool(data, "is_partial")) return true;
+            if (paymentId == null || bool(data, "is_partial")) return null;
             // Remembered for a payment event that arrives after its refund.
             recordEvent(REFUNDED + paymentId, type);
             db.sql("""
@@ -301,12 +351,12 @@ public class BillingService {
                               AND (purchase_id = :payment OR (purchase_id LIKE 'account:%' AND customer_id = :customer))
                             """)
                     .param("at", eventAt).param("payment", paymentId).param("customer", customerId).update();
-            return true;
+            return null;
         }
-        if (!type.startsWith("subscription.")) return true;
+        if (!type.startsWith("subscription.")) return null;
 
         String subscriptionId = text(data, "subscription_id");
-        if (subscriptionId == null) return true;
+        if (subscriptionId == null) return null;
         Purchase known = purchase("DODO", subscriptionId).orElse(null);
         if (known != null) {
             userId = known.userId();
@@ -314,16 +364,16 @@ public class BillingService {
             if (plan == null) plan = known.plan();
         }
         SubscriptionState state = resolveDodoSubscription(type, data, eventAt);
-        if (state == null) return true;
+        if (state == null) return null;
         if (userId == null || (!"monthly".equals(plan) && !"annual".equals(plan))) {
             if (state.status().equals("active")) {
                 log.warn("Dodo subscription {} is paid but not applied: {}", subscriptionId, userId == null ? "no such account" : "unknown product");
             }
-            return true;
+            return null;
         }
         upsert(userId, "DODO", customerId, subscriptionId, plan, state.status(), state.periodEnd(),
                 state.cancelAtPeriodEnd(), eventAt);
-        return true;
+        return userId;
     }
 
     /**
@@ -497,6 +547,7 @@ public class BillingService {
             if (!claim(userId, provider, purchaseKey, "lifetime", null, false, now)) {
                 return new Confirmation("ownership_conflict", null, true, null);
             }
+            endExtraPlans(userId);
             return new Confirmation("entitled", null, already, null);
         }
 
