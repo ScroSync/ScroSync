@@ -1,6 +1,6 @@
 import { Children, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
-  ActivityIndicator, PanResponder, Pressable, ScrollView, TextInput, View,
+  ActivityIndicator, PanResponder, Platform, Pressable, ScrollView, Switch, TextInput, View,
   type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -62,7 +62,11 @@ export function Button({ label, onPress, kind = 'primary', size, icon, disabled,
 }
 
 // react-native-web leaves accessibilityState out, so on/off buttons also set aria-pressed.
-export function Chip({ label, active, onPress, accessibilityLabel }: { label: string; active?: boolean; onPress: () => void; accessibilityLabel?: string }) {
+export function Chip({ label, active, onPress, icon, menu, accessibilityLabel }: {
+  label: string; active?: boolean; onPress: () => void; icon?: IconName; /** Opens a choice, shown by an arrow. */ menu?: boolean; accessibilityLabel?: string;
+}) {
+  const t = useTheme();
+  const fg = active ? t.onAccent : t.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -70,9 +74,11 @@ export function Chip({ label, active, onPress, accessibilityLabel }: { label: st
       accessibilityState={{ selected: !!active }}
       aria-pressed={!!active}
       onPress={onPress}
-      className={cn('h-9 justify-center rounded-pill border px-3.5 active:opacity-80', active ? 'border-accent bg-accent' : 'border-border-strong bg-surface-2')}
+      className={cn('h-9 flex-row items-center justify-center gap-1.5 rounded-pill border px-3.5 active:opacity-80', active ? 'border-accent bg-accent' : 'border-border-strong bg-surface-2')}
     >
+      {icon ? <Icon name={icon} size={15} color={fg} /> : null}
       <Txt weight={active ? 700 : 500} tone={active ? 'onAccent' : 'text'} className="text-[14px]">{label}</Txt>
+      {menu ? <Icon name="chevron-down" size={15} color={fg} /> : null}
     </Pressable>
   );
 }
@@ -187,6 +193,14 @@ export function Segmented({ items, value, onChange }: { items: string[]; value: 
       })}
     </View>
   );
+}
+
+export function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (on: boolean) => void }) {
+  const t = useTheme();
+  // The web version has its own colours for "on".
+  const web = Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {};
+  // React Native puts a switch at the top of its row on iOS.
+  return <Switch style={{ alignSelf: 'center' }} accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ false: t.border, true: t.accent }} ios_backgroundColor={t.border} thumbColor="#FFFFFF" {...web} />;
 }
 
 /** Labelled input. `hideLabel` keeps the label for screen readers only (search boxes); `right` is a trailing slot (clear button). */

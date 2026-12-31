@@ -82,7 +82,7 @@ export function Screen({ children, title, back, actions = [], header, hero, dark
                 refreshing={refreshing}
                 onRefresh={onRefresh}
                 tintColor={t.link}
-                colors={[t.accent]}
+                colors={[t.onAccent]}
                 progressBackgroundColor={t.accent}
               />
             ) : undefined

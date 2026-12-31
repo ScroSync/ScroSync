@@ -15,6 +15,10 @@ const PersonCredit = z.object({
 });
 export type PersonCredit = z.infer<typeof PersonCredit>;
 
+const Services = z.array(z.object({ name: z.string().nullable(), logo: z.string().nullable() }));
+const Offers = z.object({ link: z.string().nullable(), stream: Services, rent: Services, buy: Services });
+const Posters = z.array(z.object({ key: z.string(), title: z.string().nullable(), posterPath: z.string().nullable() }));
+
 /** Title extras fetched on device from TMDB or the keyless TVmaze/Wikipedia fallback. */
 export const TitleDetailsSchema = z.object({
   overview: z.string().nullish(),
@@ -26,6 +30,11 @@ export const TitleDetailsSchema = z.object({
   trailer: z.string().nullish(),
   rating: z.number().nullish(),
   vote_count: z.number().nullish(),
+  /** Whose score `rating` is. */
+  source: z.object({ name: z.string(), url: z.string().nullable() }).nullish(),
+  offers: z.record(z.string(), Offers).default({}),
+  similar: Posters.default([]),
+  collection: z.object({ name: z.string().nullable(), titles: Posters }).nullish(),
   seasons: z.number().nullish(),
   episodes: z.number().nullish(),
   last_air_date: z.string().nullish(),
@@ -35,6 +44,7 @@ export const TitleDetailsSchema = z.object({
   crew: z.array(PersonCredit).default([]),
   cast: z.array(PersonCredit).default([]),
 });
+export type TitleDetails = z.infer<typeof TitleDetailsSchema>;
 
 /** Episode extras fetched on device from TMDB or the keyless TVmaze fallback. */
 export const EpisodeDetailsSchema = z.object({
@@ -49,7 +59,7 @@ export const EpisodeDetailsSchema = z.object({
 /** Title extras fetched on-device; offline failures leave it null so callers hide the section. */
 export function useTitleDetails(tmdbId: number | null | undefined, mediaType: 'movie' | 'tv' | null | undefined) {
   const version = useLive((x) => x.store.getMeta('metadataKeysVersion'));
-  const [value, setValue] = useState<z.infer<typeof TitleDetailsSchema> | null>(null);
+  const [value, setValue] = useState<TitleDetails | null>(null);
   useEffect(() => {
     setValue(null);
     if (tmdbId == null || !mediaType) return;

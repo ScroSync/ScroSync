@@ -25,6 +25,7 @@ describe('stats', () => {
     const s = computeStats(events, { timeZone: 'UTC', today: '2026-12-02', details });
     expect(s).toMatchObject({ plays: 6, movies: 3, episodes: 3, minutes: 60 * 3 + 136 + 110 * 2 });
     expect(s.byProvider.netflix).toEqual({ plays: 4, minutes: 180 + 110 });
+    expect(Object.values(s.byTitle).reduce((sum, t) => sum + t.plays, 0)).toBe(s.plays);
     expect(s.byGenre).toEqual({ Drama: 3, 'Science Fiction': 1 });
     expect(s.heatmap['2026-12-01']).toBe(2);
   });

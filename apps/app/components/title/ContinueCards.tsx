@@ -29,7 +29,7 @@ export function ContinueCards({ items, data, onWatched }: { items: ContinueItem[
     const meta = data.meta.get(showKey);
     const title = titleOf(showKey, state, data.meta);
     const at = next?.next ?? parseCanonicalKey(key);
-    const name = meta?.episodes.find((e) => e.season === at?.season && e.episode === at?.episode)?.name;
+    const name = data.hideSpoilers ? null : meta?.episodes.find((e) => e.season === at?.season && e.episode === at?.episode)?.name;
     const pct = state?.maxProgressPct ?? 0;
     return (
       <View key={key} style={items.length > 1 ? { width } : undefined} className="web:snap-start">

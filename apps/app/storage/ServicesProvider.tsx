@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
-import { localDateBucket, type Metadata, type MediaState, type WatchEvent, type CustomList, type ListItem } from '@scrosync/core';
 import { Button, Txt } from '@/components/ui';
 import { errorCode, errorText } from '@/lib/errors';
 import { openServices, openSession, signInTo, signOutOf, type Credentials } from './account';
@@ -10,6 +9,8 @@ import { syncMetadataKeys } from './metadataKeys';
 import { ensureMetadata, isWeb, type Services } from './services';
 import { syncSecrets } from './secretsSync';
 import { registerBackgroundSync } from './background';
+import { collectChecks, refreshDevice } from './device';
+import { loadLibrary, timeZone, today, type LibraryData } from './library';
 import { createSyncQueue } from './syncQueue';
 
 interface AppServices extends Services {
@@ -90,6 +91,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
       async () => {
         setSyncing(true);
         try {
+          await collectChecks(services);
           await syncAll(services);
           if (current) setLastError(null);
           return null;
@@ -100,6 +102,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
           return code;
         } finally {
           if (current) setSyncing(false);
+          void refreshDevice(services);
         }
       },
       () => services.store.outboxSize(),
@@ -108,7 +111,10 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     void next.now();
     void registerBackgroundSync().catch(() => undefined);
     const unsub = services.store.subscribe(next.changed);
-    const app = AppState.addEventListener('change', (state) => state === 'active' && void next.now());
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void next.now();
+      if (state === 'background') void refreshDevice(services);
+    });
     const online = () => void next.now();
     if (isWeb) window.addEventListener('online', online);
     return () => {
@@ -175,33 +181,9 @@ export function useLive<T>(query: (s: AppServices) => Promise<T>, deps: unknown[
   return value;
 }
 
-export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-export const today = () => localDateBucket(new Date(), timeZone);
+export { timeZone, today, type LibraryData };
 
-export interface LibraryData {
-  states: MediaState[];
-  events: WatchEvent[];
-  meta: Map<string, Metadata>;
-  lists: CustomList[];
-  items: ListItem[];
-}
-
-/** Everything the dashboard screens compute from, loaded in one pass. */
+/** Everything the dashboard screens compute from. */
 export function useLibrary(): LibraryData | undefined {
-  return useLive(async (s) => {
-    const [states, events, docs, lists, items] = await Promise.all([
-      s.store.states(),
-      s.store.all('watch_events'),
-      s.store.allDocs<Metadata>('media_metadata_cache'),
-      s.store.all('custom_lists'),
-      s.store.all('list_items'),
-    ]);
-    return {
-      states: states.filter((x) => !x.deleted),
-      events: events.filter((x) => !x.deleted),
-      meta: new Map(docs.map((d) => [d.key, d.data])),
-      lists: lists.filter((x) => !x.deleted),
-      items: items.filter((x) => !x.deleted),
-    };
-  });
+  return useLive((s) => loadLibrary(s.store));
 }

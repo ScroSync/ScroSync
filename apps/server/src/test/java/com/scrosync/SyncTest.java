@@ -135,6 +135,22 @@ class SyncTest extends ApiTest {
     }
 
     @Test
+    void aPinStaysWhenAnAppThatDoesNotKnowPinsWritesTheTitle() throws Exception {
+        String access = accessToken();
+        String key = "show:tmdb:1399";
+        var pinned = state(key, "in_progress", 0, null, "2026-12-01T20:00:00Z");
+        pinned.put("pinned", true);
+        push(access, Map.of("deviceId", "new", "mediaStates", List.of(pinned)));
+        push(access, Map.of("deviceId", "old", "mediaStates", List.of(state(key, "in_progress", 0, null, "2026-12-02T20:00:00Z"))));
+        assertThat(row(access, key).get("pinned").asBoolean()).isTrue();
+
+        var unpinned = state(key, "in_progress", 0, null, "2026-12-02T20:00:00Z");
+        unpinned.put("pinned", false);
+        push(access, Map.of("deviceId", "new", "mediaStates", List.of(unpinned)));
+        assertThat(row(access, key).get("pinned").asBoolean()).isFalse();
+    }
+
+    @Test
     void playsMadeOfflineOnTwoDevicesAreAllCounted() throws Exception {
         String access = accessToken();
         for (var p : List.of(List.of("a", "2026-12-01T20:00:00Z"), List.of("b", "2026-12-05T20:00:00Z"))) {

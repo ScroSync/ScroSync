@@ -85,6 +85,8 @@ export default function You() {
         </View>
       </Card>
       <Card padded={false}>
+        <ListRow title="History" sub="Every play by day" icon="history" tile="accent" right="chevron" onPress={() => router.push('/history')} />
+        <Divider inset={58} />
         <ListRow title="Streaming services" icon="tv" tile="red" right="chevron" onPress={() => router.push('/providers')} />
         <Divider inset={58} />
         <ListRow title="Integrations" sub="Stremio, media servers, trackers" icon="plug" tile="blue" right="chevron" onPress={() => router.push('/integrations')} />

@@ -25,8 +25,8 @@ export function Poster({ path, size = 64, radius }: { path?: string | null; size
   );
 }
 
-/** 16:9 episode still, with the same fallback as Poster. */
-export function Still({ path, width = 112 }: { path?: string | null; width?: number }) {
+/** 16:9 episode still, with the same fallback as Poster. `blur` hides what happens in it. */
+export function Still({ path, width = 112, blur }: { path?: string | null; width?: number; blur?: boolean }) {
   const t = useTheme();
   const uri = posterUri(path, 'w300');
   const style = {
@@ -36,7 +36,7 @@ export function Still({ path, width = 112 }: { path?: string | null; width?: num
     backgroundColor: t.surface2,
     overflow: 'hidden' as const,
   };
-  if (uri) return <Image source={{ uri }} style={style} className="border border-border-strong" contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />;
+  if (uri) return <Image source={{ uri }} style={style} blurRadius={blur ? 14 : 0} className="border border-border-strong" contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />;
   return (
     <View style={style} className="items-center justify-center border border-border-strong">
       <Icon name="tv" size={20} color={t.muted} />

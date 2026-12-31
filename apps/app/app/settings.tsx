@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { Linking, Platform } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import { rematch } from '@scrosync/resolver';
 import { ApiError, type Account, type SocialProof } from '@scrosync/core';
+import { AlertCard } from '@/components/AlertCard';
 import { LegalLinks } from '@/components/LegalLinks';
-import { Button, Card, Field, Icon, Loading, Row, Screen, Section, Segmented, Txt, useTheme } from '@/components/ui';
+import { Button, Card, Field, Icon, Loading, Row, Screen, Section, Segmented, Toggle, Txt, useTheme } from '@/components/ui';
 import { fetchBillingStatus } from '@/lib/billing';
 import { errorText } from '@/lib/errors';
 import { confirm } from '@/lib/media';
@@ -13,6 +14,7 @@ import { SOURCE_URL, SPONSORS_URL } from '@/lib/links';
 import { setPassphrase, setPrivacyMode } from '@/lib/privacy';
 import { NOT_COMPLETED, PROVIDER_NAME, askProvider, takeReturn } from '@/lib/social';
 import { unsentChanges } from '@/storage/account';
+import { refreshDevice } from '@/storage/device';
 import { localApiKeys, saveTmdbToken } from '@/storage/metadataKeys';
 import { timeZone, useLive, useServices } from '@/storage/ServicesProvider';
 import { makeResolver } from '@/svod/sources';
@@ -30,6 +32,7 @@ export default function Settings() {
   const [deletePass, setDeletePass] = useState('');
   const [skipApple, setSkipApple] = useState(false);
   const themePref = useLive((x) => x.store.getMeta('themePreference'));
+  const hideSpoilers = useLive((x) => x.store.getMeta('hideSpoilers')) === '1';
   const themeIndex = themePref === 'light' ? 1 : themePref === 'dark' ? 2 : 0;
   const loadKeys = () =>
     void localApiKeys().then((k) => {
@@ -138,6 +141,22 @@ export default function Settings() {
           </Card>
         </>
       ) : null}
+
+      {Platform.OS !== 'web' ? (
+        <>
+          <Section title="Notifications" />
+          <AlertCard />
+        </>
+      ) : null}
+
+      <Section title="Spoilers" />
+      <Card className="flex-row items-center gap-3">
+        <View className="flex-1 gap-0.5">
+          <Txt>Hide spoilers</Txt>
+          <Txt variant="sub" tone="muted">Episodes you have not watched show no name, text or clear picture. Open one and tap Show to see them.</Txt>
+        </View>
+        <Toggle label="Hide spoilers" value={hideSpoilers} onChange={(on) => void s.store.setMeta('hideSpoilers', on ? '1' : null).then(() => refreshDevice(s))} />
+      </Card>
 
       <Section title="Titles and artwork" />
       <Card>

@@ -64,7 +64,10 @@ export const MediaStateSchema = z.object({
   firstWatchedAt: instant.nullish(),
   lastWatchedAt: instant.nullish(),
   userRating: int.min(1).max(10).nullish(),
+  /** On hold: left out of Up next, the calendar and notifications. */
   hiddenFromProgress: z.boolean().default(false),
+  /** First in Up next. */
+  pinned: z.boolean().nullish(),
   manualOverrideAt: instant.nullish(),
   encryptedNotes: bytes,
   encryptedPayload: bytes,
@@ -166,6 +169,8 @@ export const EpisodeMetaSchema = z.object({
   season: z.number().int(),
   episode: z.number().int(),
   airDate: z.string().nullish(),
+  /** The exact moment, when the source knows it; airDate is then its day on this device. */
+  airsAt: z.string().nullish(),
   name: z.string().nullish(),
   runtime: z.number().nullish(),
   stillPath: z.string().nullish(),
@@ -184,6 +189,8 @@ export const MetadataSchema = z.object({
   backdropPath: z.string().nullish(),
   runtimeMins: z.number().nullish(),
   releaseDate: z.string().nullish(),
+  /** As the source words it, like "Ended" or "Returning Series". */
+  status: z.string().nullish(),
   genres: z.array(z.string()).default([]),
   episodes: z.array(EpisodeMetaSchema).default([]),
   nextEpisode: EpisodeMetaSchema.nullish(),

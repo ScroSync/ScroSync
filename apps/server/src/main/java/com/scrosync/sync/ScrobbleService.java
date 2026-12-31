@@ -183,7 +183,7 @@ public class ScrobbleService {
         var next = new MediaState(key, mediaType(p), tmdb(p), imdb(p), tvdb(p), p.season(), p.episode(),
                 cur == null ? null : cur.status(), cur == null ? 0 : cur.playCount(), cur == null ? null : cur.maxProgressPct(),
                 cur == null ? null : cur.firstWatchedAt(), cur == null ? null : cur.lastWatchedAt(), rating == null ? null : Math.clamp(rating, 1, 10),
-                cur != null && cur.hiddenFromProgress(), cur == null ? null : cur.manualOverrideAt(), cur == null ? null : cur.encryptedNotes(),
+                cur != null && cur.hiddenFromProgress(), null, cur == null ? null : cur.manualOverrideAt(), cur == null ? null : cur.encryptedNotes(),
                 null, false, OffsetDateTime.now(), null);
         db.sql(SyncService.UPSERT_STATE).paramSource(SyncService.params(next, user, rev)).update();
         revisions.commit(user, rev);
@@ -202,7 +202,7 @@ public class ScrobbleService {
         var now = OffsetDateTime.now();
         var next = new MediaState(key, mediaType(p), tmdb(p), imdb(p), tvdb(p), p.season(), p.episode(), add ? "plan_to_watch" : null,
                 cur == null ? 0 : cur.playCount(), cur == null ? null : cur.maxProgressPct(), cur == null ? null : cur.firstWatchedAt(),
-                cur == null ? null : cur.lastWatchedAt(), cur == null ? null : cur.userRating(), cur != null && cur.hiddenFromProgress(), now,
+                cur == null ? null : cur.lastWatchedAt(), cur == null ? null : cur.userRating(), cur != null && cur.hiddenFromProgress(), null, now,
                 cur == null ? null : cur.encryptedNotes(), null, false, now, null);
         db.sql(SyncService.UPSERT_STATE).paramSource(SyncService.params(next, user, rev)).update();
         revisions.commit(user, rev);
@@ -361,7 +361,7 @@ public class ScrobbleService {
         var now = OffsetDateTime.now();
         var next = new MediaState(key, mediaType(p), tmdb(p), imdb(p), tvdb(p), p.season(), p.episode(), null, 0, 0.0,
                 cur == null ? null : cur.firstWatchedAt(), cur == null ? null : cur.lastWatchedAt(), cur == null ? null : cur.userRating(),
-                cur != null && cur.hiddenFromProgress(), now, cur == null ? null : cur.encryptedNotes(), null, false, now, null);
+                cur != null && cur.hiddenFromProgress(), null, now, cur == null ? null : cur.encryptedNotes(), null, false, now, null);
         db.sql(SyncService.UPSERT_STATE).paramSource(SyncService.params(next, user, rev)).update();
     }
 
@@ -389,7 +389,7 @@ public class ScrobbleService {
             String status = agg.plays() > 0 ? "completed" : agg.total() > 0 ? "in_progress" : null;
             var next = new MediaState(key, mediaType(p), tmdb(p), imdb(p), tvdb(p), p.season(), p.episode(), status, (int) agg.plays(),
                     agg.plays() > 0 ? Double.valueOf(100) : agg.latestProgress(), agg.firstAt(), agg.lastAt(),
-                    cur == null ? null : cur.userRating(), cur != null && cur.hiddenFromProgress(), cur == null ? null : cur.manualOverrideAt(),
+                    cur == null ? null : cur.userRating(), cur != null && cur.hiddenFromProgress(), null, cur == null ? null : cur.manualOverrideAt(),
                     cur == null ? null : cur.encryptedNotes(), null, false, cur == null ? OffsetDateTime.now() : cur.updatedAt(), null);
             db.sql(SyncService.UPSERT_STATE).paramSource(SyncService.params(next, user, rev)).update();
         }

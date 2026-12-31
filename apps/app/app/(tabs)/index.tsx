@@ -4,9 +4,10 @@ import { router } from 'expo-router';
 import { calendar, showKeyOf, upNext } from '@scrosync/core';
 import { PROVIDERS } from '@scrosync/adapters';
 import { signedOutProviders } from '@/svod/sync';
-import { Avatar, Banner, Button, Card, Empty, ListRow, Loading, Poster, Screen, Section, Ticks, Txt, useToast } from '@/components/ui';
+import { Avatar, Banner, Button, Card, Divider, Empty, Icon, ListRow, Loading, Poster, Screen, Section, Sheet, Ticks, Txt, useTheme, useToast } from '@/components/ui';
 import { ContinueCards, type ContinueItem } from '@/components/title/ContinueCards';
 import { EpisodeSheet } from '@/components/title/EpisodeSheet';
+import { useWatched } from '@/components/title/Watched';
 import { cn } from '@/lib/cn';
 import { halfWatched, idsOf, seasonOf, titleOf } from '@/lib/media';
 import { today, useLibrary, useLive, useServices } from '@/storage/ServicesProvider';
@@ -16,6 +17,9 @@ export default function Home() {
   const data = useLibrary();
   const account = useLive((s) => s.store.getMeta('account'));
   const toast = useToast();
+  const t = useTheme();
+  const { mark } = useWatched();
+  const [menu, setMenu] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ showKey: string; season: number; episode: number } | null>(null);
   const pending = useLive((x) => x.store.outboxSize());
   const signedOut = useLive((x) => signedOutProviders(x));
@@ -49,23 +53,30 @@ export default function Home() {
   const markNext = (e: (typeof next)[number]) => {
     const ids = idsOf(e.showKey, data.meta.get(e.showKey));
     if (!ids) return;
-    const undo = s.library.markWatchedWithUndo({ ...ids, mediaType: 'episode', season: e.next.season, episode: e.next.episode });
-    toast({
-      message: `Marked S${e.next.season} · E${e.next.episode} watched`,
-      action: { label: 'Undo', onPress: () => void undo.then((run) => run()) },
-    });
+    mark([{ ids: { ...ids, mediaType: 'episode', season: e.next.season, episode: e.next.episode }, released: e.next.airDate }], `S${e.next.season} · E${e.next.episode} watched`);
   };
 
   const markCard = ({ key, state, next: episode }: ContinueItem) => {
     if (episode) return markNext(episode);
     const ids = idsOf(key, data.meta.get(showKeyOf(key) ?? key));
     if (!ids) return;
-    const undo = s.library.markWatchedWithUndo(ids);
-    toast({
-      message: `${titleOf(key, state, data.meta)} marked watched`,
-      action: { label: 'Undo', onPress: () => void undo.then((run) => run()) },
-    });
+    mark([{ ids, released: data.meta.get(key)?.releaseDate }], `${titleOf(key, state, data.meta)} watched`);
   };
+
+  // The menu of a poster held down in Up next. The same three buttons are on the page of the show.
+  const held = next.find((e) => e.showKey === menu);
+  const menuRow = (icon: 'pin' | 'circle-pause' | 'ban', title: string, done: string, run: () => Promise<unknown>, undo: () => Promise<unknown>) => (
+    <ListRow
+      icon={icon}
+      tile="gray"
+      title={title}
+      onPress={() => {
+        setMenu(null);
+        void run();
+        toast({ message: done, actions: [{ label: 'Undo', onPress: () => void undo() }] });
+      }}
+    />
+  );
 
   return (
     <Screen header={header} glow={(front && data.meta.get(front)?.posterPath) || null} onRefresh={() => void s.sync()} refreshing={s.syncing}>
@@ -139,12 +150,17 @@ export default function Home() {
                   <View key={e.showKey} className="w-[108px]">
                     <Pressable
                       onPress={() => setSheet({ showKey: e.showKey, season: e.next.season, episode: e.next.episode })}
+                      onLongPress={() => setMenu(e.showKey)}
+                      accessibilityHint="Hold to pin, put on hold or drop"
                       accessibilityRole="button"
                       accessibilityLabel={e.title}
                       className="gap-2 active:opacity-80"
                     >
                       <Poster path={e.posterPath} size={108} />
-                      <Txt variant="sub" weight={700} numberOfLines={1}>{e.title}</Txt>
+                      <View className="flex-row items-center gap-1">
+                        {e.pinned ? <Icon name="pin" size={13} color={t.link} fill /> : null}
+                        <Txt variant="sub" weight={700} numberOfLines={1} className="shrink">{e.title}</Txt>
+                      </View>
                     </Pressable>
                     <View className="flex-row items-center gap-2">
                       <View className="flex-1 gap-1.5">
@@ -159,6 +175,24 @@ export default function Home() {
             </ScrollView>
           )}
           {sheet ? <EpisodeSheet showKey={sheet.showKey} season={sheet.season} episode={sheet.episode} onClose={() => setSheet(null)} /> : null}
+          {held ? (
+            <Sheet visible onClose={() => setMenu(null)}>
+              <Txt variant="headline" numberOfLines={1}>{held.title}</Txt>
+              <Card padded={false} tone="surface2">
+                {menuRow(
+                  'pin',
+                  held.pinned ? 'Unpin' : 'Pin to the front',
+                  held.pinned ? `${held.title} is not pinned any more` : `${held.title} comes first now`,
+                  () => s.library.update(held.showKey, { pinned: !held.pinned }),
+                  () => s.library.update(held.showKey, { pinned: held.pinned }),
+                )}
+                <Divider inset={58} />
+                {menuRow('circle-pause', 'Put on hold', `${held.title} is on hold`, () => s.library.update(held.showKey, { hiddenFromProgress: true }), () => s.library.update(held.showKey, { hiddenFromProgress: false }))}
+                <Divider inset={58} />
+                {menuRow('ban', 'Drop', `${held.title} dropped`, () => s.library.setStatus(idsOf(held.showKey, data.meta.get(held.showKey))!, 'dropped'), () => s.library.setStatus(idsOf(held.showKey, data.meta.get(held.showKey))!, data.states.find((x) => x.canonicalKey === held.showKey)?.status ?? null))}
+              </Card>
+            </Sheet>
+          ) : null}
         </>
       )}
 
